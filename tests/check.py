@@ -14,9 +14,11 @@ def test_trials(page):
         page.locator("#" + name).click()
 
     def tap(x, y):
+        page.locator("canvas").scroll_into_view_if_needed()
         bounds = page.locator("canvas").bounding_box()
-        page.mouse.click(bounds["x"] + x * bounds["width"] / 720,
-                         bounds["y"] + y * bounds["height"] / 402)
+        press = page.touchscreen.tap if page.evaluate("navigator.maxTouchPoints") else page.mouse.click
+        press(bounds["x"] + x * bounds["width"] / 720,
+              bounds["y"] + y * bounds["height"] / 402)
 
     def trial(side, direction, hide=False):
         click(side)

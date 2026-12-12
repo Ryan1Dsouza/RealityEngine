@@ -1,6 +1,7 @@
 # RealityEngine
 
-**Smartphone-Powered Physical Design, Prototyping and Simulation**  
+**Smartphone-Powered Physical Design, Prototyping and Simulation**
+
 iQOO Builders Cup · Open Innovation
 
 A designer moves the spin slider on a washing machine panel. Yesterday, sliding left meant **Low**. Today it means **High**. Would someone using the new layout notice?
@@ -17,7 +18,7 @@ An appliance design team could use this to compare layouts before wiring a proto
 
 ### Try it in one minute
 
-Download the repository as a ZIP, unzip it and open [demo/index.html](demo/index.html) in Chrome. No install or sign-in.
+[**Open the live demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) in Chrome. No install or sign-in. To try it offline, download the repository as a ZIP, unzip it and open `demo/index.html`.
 
 1. On **A**, start a trial. Select **Cotton**, move the slider left and finish.
 2. On **B**, repeat the same movements. The goal stays the same. Look at the spin setting.
