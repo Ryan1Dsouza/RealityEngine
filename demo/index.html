@@ -2,10 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>RealityEngine · Build a paper fan controller</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="stylesheet" href="studio.css" />
-    <script src="studio.js" defer></script>
+    <title>RealityEngine · Object studio</title>
+    <link rel="stylesheet" href="desk.css" />
+    <script defer src="match.js"></script>
+    <script defer src="desk.js"></script>
   </head>
   <body>
     <main>
@@ -15,305 +16,407 @@
           >Project notes ↗</a
         >
       </header>
-      <h1>Should fan speed use a knob or a slider?</h1>
-      <p class="intro">
-        A product designer can try both on the same piece of cardboard. A phone
-        watches a bottle cap and a pen, then makes a virtual fan respond. No
-        wiring needed.
+      <h1>Turn a desk object into a control.</h1>
+      <p id="intro">
+        Point your phone at a mug, tap it on screen and slide it across your
+        desk. The chair moves with it. Try a key or a mouse, too.
       </p>
-      <nav>
-        <button id="sim" aria-pressed="true">Try on screen</button
-        ><button id="physical" aria-pressed="false">Use real objects</button>
-      </nav>
-      <div id="setup" hidden>
-        <h2>Make a paper control panel</h2>
-        <details>
-          <summary>See the phone setup</summary>
-          <img
-            src="setup.svg"
-            width="940"
-            height="334"
-            alt="Mount the phone above the cap and pen with its rear camera facing down."
-          />
-        </details>
-        <p>
-          Prop your phone above a plain sheet. Put a bright pink dot near the
-          edge of a large cap or paper disc. Wrap a bright green tab around a
-          pen. Keep both marks in frame and remove other pink or green objects.
-        </p>
-        <p>
-          Turn the cap in place and slide the pen sideways. You'll save three
-          positions for each. Use a wide arc and space the stops apart. Lift
-          your hands before saving each pair.
-        </p>
-        <button id="connect">Start camera</button>
-        <button id="teach" hidden>Save positions</button>
-        <p id="cameraHint" role="status">
-          The camera stays on this device. No video is saved.
-        </p>
+      <div class="bar">
+        <button id="start">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 20"
+            width="20"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M2 5h5l2-3h6l2 3h5v13H2Z" />
+            <circle cx="12" cy="11" r="4" />
+          </svg>
+          <span>Use my camera</span></button
+        ><span id="state" role="status">Or drag an object in the preview.</span>
       </div>
-      <div id="question" role="status"></div>
-      <section class="bench">
-        <article class="desk">
-          <div class="title">
-            <small>01 &nbsp; / &nbsp; YOUR DESK</small
-            ><span id="source">Simulator</span>
+      <nav aria-label="Choose an action">
+        <b>Use it to</b
+        ><button id="move" aria-pressed="true">Move a chair</button
+        ><button id="draw" aria-pressed="false">Draw</button
+        ><button id="scrub" aria-pressed="false">Scrub video</button>
+      </nav>
+      <section>
+        <article>
+          <div class="caption">
+            <b id="source">Desk preview</b><span id="which">Mug</span>
           </div>
-          <div id="mock">
+          <div id="input" class="surface">
             <svg
-              viewBox="0 0 520 294"
-              aria-label="A bottle cap viewed from above and a pen on cardboard. Tap the cap or slide the pen."
+              id="desk"
+              viewBox="0 0 480 360"
+              aria-label="Sample desk. Drag the mug, mouse or pencil."
               role="img"
             >
               <defs>
                 <pattern
-                  id="paper"
-                  width="16"
-                  height="16"
+                  id="grain"
                   patternUnits="userSpaceOnUse"
+                  width="146"
+                  height="63"
                 >
-                  <circle cx="8" cy="8" r=".85" fill="#b09770" />
+                  <path
+                    d="M8 5h46m10 0h76M0 38h48m9 0h45m14 0h30M19 51h28M92 19h44"
+                    stroke="#bf8f61"
+                    opacity=".28"
+                    fill="none"
+                  />
+                </pattern>
+                <pattern
+                  id="grid"
+                  patternUnits="userSpaceOnUse"
+                  width="14"
+                  height="14"
+                >
+                  <path d="M0 0h14v14" stroke="#c8cec9" fill="none" />
                 </pattern>
               </defs>
-              <rect
-                x="5"
-                y="9"
-                width="510"
-                height="279"
-                rx="12"
-                fill="#b49264"
-              />
-              <rect
-                x="5"
-                y="5"
-                width="510"
-                height="279"
-                rx="12"
-                fill="#edd4ac"
-                stroke="#6b553a"
-                stroke-width="1.5"
-              />
-              <rect
-                x="6"
-                y="6"
-                width="508"
-                height="277"
-                rx="11"
-                fill="url(#paper)"
-              />
-              <path d="M260 26v237" stroke="#a98d63" stroke-dasharray="4 5" />
-              <g stroke="#5e4c35" stroke-width="3" fill="none">
-                <path d="M55 100l-10 -7m87 -38V42m76 58 11 -7" />
-                <path d="M317 68h144m-134 -9 -10 9 10 9m124 -18 10 9 -10 9" />
-              </g>
-              <circle cx="132" cy="152" r="70" fill="#b5986a" />
-              <g id="capArt">
-                <circle
-                  cx="132"
-                  cy="143"
-                  r="67"
-                  fill="#e15a2b"
-                  stroke="#692f1e"
-                  stroke-width="6"
+              <rect width="480" height="360" fill="#e7bd8b" />
+              <rect width="480" height="360" fill="url(#grain)" />
+              <g transform="rotate(-13 65 65)">
+                <rect
+                  x="-49"
+                  y="-65"
+                  rx="8"
+                  width="176"
+                  height="185"
+                  fill="#99653a"
+                  opacity=".3"
                 />
-                <circle
-                  cx="132"
-                  cy="143"
-                  r="65"
-                  fill="none"
-                  stroke="#ffb385"
-                  stroke-width="6"
-                  stroke-dasharray="3 5"
+                <rect
+                  x="-55"
+                  y="-78"
+                  rx="9"
+                  width="176"
+                  height="191"
+                  fill="#22504a"
                 />
-                <circle
-                  cx="132"
-                  cy="143"
-                  r="55"
-                  stroke="#9a361d"
-                  fill="#fa743b"
-                  stroke-width="2"
+                <rect
+                  x="-50"
+                  y="-82"
+                  rx="7"
+                  width="167"
+                  height="187"
+                  fill="#fffdf0"
                 />
-                <circle
-                  cx="132"
-                  cy="104"
-                  r="13"
-                  fill="#ff268a"
-                  stroke="#fff"
-                  stroke-width="3"
+                <rect
+                  x="-50"
+                  y="-82"
+                  width="167"
+                  height="187"
+                  fill="url(#grid)"
                 />
                 <path
-                  d="M124 150h16m-8 -8v16"
-                  stroke="#b03d20"
-                  stroke-width="3"
+                  d="M12 10h60v41H12zM72 25h17v46H45v-20M12 63h20m-20 7h14"
+                  stroke="#718585"
+                  stroke-width="2"
+                  fill="none"
                 />
               </g>
+              <g data-item="Mouse" transform="translate(373 93)">
+                <g transform="rotate(13)">
+                  <rect
+                    x="-30"
+                    y="-45"
+                    width="68"
+                    height="109"
+                    rx="34"
+                    fill="#684630"
+                    opacity=".3"
+                  />
+                  <rect
+                    x="-34"
+                    y="-54"
+                    width="68"
+                    height="109"
+                    rx="34"
+                    fill="#d1cdbf"
+                    stroke="#6b6053"
+                    stroke-width="2"
+                  />
+                  <rect
+                    x="-34"
+                    y="-54"
+                    width="68"
+                    height="104"
+                    rx="34"
+                    fill="#fffdf5"
+                  />
+                  <path d="M0-54v39m-34 4h68" stroke="#9f9e90" fill="none" />
+                  <rect
+                    x="-4"
+                    y="-36"
+                    width="8"
+                    height="20"
+                    rx="4"
+                    fill="#3d5350"
+                  />
+                </g>
+              </g>
+              <g data-item="Pencil" transform="translate(160 288)">
+                <g transform="rotate(-17)">
+                  <path
+                    d="M-86-8h172v16H-86z"
+                    transform="translate(3 6)"
+                    opacity=".3"
+                    fill="#6d432a"
+                  />
+                  <path
+                    d="M-84-9h150l24 9-24 9H-84Z"
+                    fill="#fdf2d1"
+                    stroke="#443731"
+                    stroke-width="2"
+                  />
+                  <path d="M-70-9h136V9H-70Z" fill="#df4e26" />
+                  <path d="M-70-4h136" stroke="#f88b54" stroke-width="5" />
+                  <path d="M81-4l11 4-11 4Z" fill="#27241f" />
+                  <rect x="-85" y="-9" width="15" height="18" fill="#ef9e91" />
+                  <path d="M-70-9V9" stroke="#4d5e5c" stroke-width="11" />
+                </g>
+              </g>
+              <g data-item="Mug" transform="translate(204 162)">
+                <ellipse
+                  cx="7"
+                  cy="9"
+                  rx="56"
+                  ry="56"
+                  fill="#80583b"
+                  opacity=".32"
+                />
+                <rect
+                  x="43"
+                  y="-11"
+                  width="38"
+                  height="26"
+                  rx="10"
+                  stroke="#153d39"
+                  stroke-width="11"
+                  fill="none"
+                />
+                <circle
+                  r="55"
+                  fill="#29635d"
+                  stroke="#173f3b"
+                  stroke-width="3"
+                />
+                <circle r="47" fill="#fff3d5" />
+                <circle r="43" fill="#633c2a" />
+                <circle r="39" fill="#452a20" />
+                <path
+                  d="M-32 0a32 32 0 0 1 32-32"
+                  stroke="#a27550"
+                  stroke-width="4"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <circle cx="19" cy="27" r="3" fill="#bf8f60" />
+                <circle cx="25" cy="21" r="2" fill="#bf8f60" />
+              </g>
+            </svg>
+            <video id="feed" autoplay muted playsinline hidden></video>
+            <div id="target" aria-hidden="true"></div>
+          </div>
+          <p id="tip">Drag the mug, pencil or mouse. Arrow keys also work.</p>
+        </article>
+        <article>
+          <div class="caption">
+            <b id="output">Room layout</b><span id="value"></span>
+          </div>
+          <div class="surface" id="result">
+            <svg
+              id="room"
+              viewBox="0 0 480 360"
+              role="img"
+              aria-label="Room plan with a movable orange chair"
+            >
+              <defs>
+                <pattern
+                  id="tile"
+                  width="40"
+                  height="40"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M0 40V0H40"
+                    fill="none"
+                    stroke="#cdcbbf"
+                    stroke-width="1.4"
+                  />
+                </pattern>
+              </defs>
+              <rect width="480" height="360" fill="#f6f3e8" />
+              <rect width="480" height="360" fill="url(#tile)" />
               <path
-                d="M307 147h166"
-                stroke="#84683c"
-                stroke-width="3"
-                stroke-dasharray="5 6"
+                d="M130 350H10V10h460v340H221"
+                stroke="#254843"
+                stroke-width="14"
+                fill="none"
               />
-              <g id="penArt" stroke="#132d30" stroke-width="2">
-                <path d="M382 91h18v100l-9 20 -9 -20z" fill="#faf9e9" />
+              <path
+                d="M130 350v-90a90 90 0 0 1 90 90"
+                fill="none"
+                stroke="#58837b"
+                stroke-width="2"
+              />
+              <path d="M114 10h248" stroke="#bee0d9" stroke-width="11" />
+              <path d="M114 10h248" stroke="#335652" />
+
+              <rect
+                x="92"
+                y="94"
+                width="278"
+                height="150"
+                rx="3"
+                fill="#cde0d6"
+              />
+              <rect
+                x="100"
+                y="102"
+                width="262"
+                height="134"
+                rx="2"
+                fill="none"
+                stroke="#99b9ae"
+                stroke-width="2"
+              />
+              <g stroke="#4c5244" stroke-width="2">
                 <rect
-                  x="380"
-                  y="84"
-                  width="22"
-                  height="47"
-                  rx="6"
-                  fill="#205653"
+                  x="119"
+                  y="29"
+                  width="225"
+                  height="67"
+                  rx="5"
+                  fill="#edc99a"
                 />
-                <path d="M384 89v30" stroke="#abc4bb" stroke-width="3" />
                 <rect
-                  x="377"
-                  y="137"
-                  width="28"
-                  height="24"
-                  rx="3"
-                  fill="#42db80"
+                  x="204"
+                  y="39"
+                  width="57"
+                  height="43"
+                  rx="4"
+                  fill="#f8f6ec"
                 />
-                <path d="M391 207v7" stroke-width="4" />
+                <path d="M216 55h33m-33 8h19" stroke="#97a49c" />
+                <rect
+                  x="373"
+                  y="124"
+                  width="80"
+                  height="176"
+                  rx="13"
+                  fill="#80a69d"
+                />
+                <rect
+                  x="375"
+                  y="139"
+                  width="57"
+                  height="73"
+                  rx="9"
+                  fill="#a1c1b8"
+                />
+                <rect
+                  x="375"
+                  y="212"
+                  width="57"
+                  height="73"
+                  rx="9"
+                  fill="#a1c1b8"
+                />
+                <rect
+                  x="386"
+                  y="153"
+                  width="30"
+                  height="30"
+                  transform="rotate(-14 401 168)"
+                  rx="4"
+                  fill="#fcf6de"
+                />
+                <circle cx="300" cy="185" r="38" fill="#f3d4ae" />
+                <circle cx="300" cy="185" r="34" fill="none" stroke="#cb9a63" />
+                <circle cx="60" cy="62" r="24" fill="#df9066" />
               </g>
               <g
-                text-anchor="middle"
-                font-size="20"
-                fill="#352b1f"
-                font-weight="bold"
+                fill="#578565"
+                stroke="#254e44"
+                stroke-width="1.5"
+                transform="translate(60 62)"
               >
-                <text x="132" y="252">Bottle cap</text>
-                <text x="390" y="252">Pen</text>
+                <path id="leaf" d="M0 0Q-26-6-6-37Q14-20 0 0" />
+                <use href="#leaf" transform="rotate(72)" />
+                <use href="#leaf" transform="rotate(144)" />
+                <use href="#leaf" transform="rotate(216)" />
+                <use href="#leaf" transform="rotate(288)" />
               </g>
-              <rect
-                id="capTouch"
-                width="250"
-                height="278"
-                x="5"
-                y="5"
-                fill="transparent"
-              />
-              <rect
-                id="penTouch"
-                width="250"
-                height="278"
-                x="265"
-                y="5"
-                fill="transparent"
-              />
+              <g id="chair" stroke="#732e19" stroke-width="2.5">
+                <rect
+                  x="-28"
+                  y="-24"
+                  rx="10"
+                  width="56"
+                  height="52"
+                  fill="#ee683a"
+                />
+                <rect
+                  x="-21"
+                  y="-19"
+                  rx="7"
+                  width="42"
+                  height="36"
+                  fill="#ff9a68"
+                />
+                <rect
+                  x="-27"
+                  y="14"
+                  width="54"
+                  height="14"
+                  rx="6"
+                  fill="#df5726"
+                />
+              </g>
             </svg>
+            <canvas id="paper" width="960" height="720" hidden></canvas>
+            <div id="movie" hidden>
+              <video id="clip" playsinline muted></video
+              ><label id="load"
+                >Choose a video from this device<input
+                  type="file"
+                  id="file"
+                  accept="video/*" /></label
+              ><progress max="1" value="0"></progress>
+            </div>
           </div>
-          <div id="feed" hidden>
-            <video muted playsinline></video
-            ><canvas width="400" height="300" hidden></canvas>
-          </div>
-          <div class="bindings">
-            <button id="cap">Turn cap</button
-            ><button id="pen">Slide pen</button>
-          </div>
-          <div class="bindings" id="roles">
-            <div id="capRole"></div>
-            <div id="penRole"></div>
-          </div>
-        </article>
-        <article class="product">
-          <div class="title">
-            <small>02 &nbsp; / &nbsp; VIRTUAL FAN</small
-            ><span id="running">Off</span>
-          </div>
-          <svg
-            viewBox="0 0 400 294"
-            role="img"
-            aria-label="Simulated fan. The blades spin and the head turns."
-          >
-            <ellipse cx="200" cy="267" rx="105" ry="11" fill="#0d2e2f" />
-            <path
-              d="M188 168h24l6 81h-36z"
-              fill="#a6c4bb"
-              stroke="#102e2c"
-              stroke-width="3"
-            />
-            <rect
-              x="121"
-              y="243"
-              width="158"
-              height="22"
-              rx="10"
-              fill="#d8e6d9"
-              stroke="#102e2c"
-              stroke-width="3"
-            />
-            <circle id="led" cx="184" cy="254" r="4" fill="#83978c" />
-            <path d="M196 254h19" stroke="#334c48" stroke-width="4" />
-            <g id="head">
-              <circle
-                cx="200"
-                cy="121"
-                r="104"
-                fill="#122e2e"
-                stroke="#97b8ab"
-                stroke-width="9"
-              />
-              <g id="rotor" fill="#f7f2df">
-                <path
-                  id="blade"
-                  d="M196 121Q145 68 202 37Q254 30 242 64Q236 95 204 124Z"
-                />
-                <use href="#blade" transform="rotate(90 200 121)" />
-                <use href="#blade" transform="rotate(180 200 121)" />
-                <use href="#blade" transform="rotate(270 200 121)" />
-              </g>
-              <g stroke="#698e81" fill="none" stroke-width="2">
-                <circle cx="200" cy="121" r="92" />
-                <circle cx="200" cy="121" r="73" />
-                <circle cx="200" cy="121" r="52" />
-                <path
-                  d="M200 22v198M101 121h198M130 51l140 140M130 191 270 51"
-                />
-              </g>
-              <circle
-                cx="200"
-                cy="121"
-                r="24"
-                fill="#ef693a"
-                stroke="#b54622"
-                stroke-width="3"
-              />
-            </g>
-          </svg>
-          <div class="bindings readings">
-            <div><small>SPEED</small><strong id="speed"></strong></div>
-            <div><small>DIRECTION</small><strong id="direction"></strong></div>
-          </div>
+          <p id="instruction"></p>
         </article>
       </section>
-      <div class="task">
-        <div>
-          <small>DESIGN TEST</small>
-          <h2>Get a slow breeze to the right.</h2>
-          <p id="status" role="status"></p>
-        </div>
-        <div class="controls">
-          <button id="swap">Swap functions</button
-          ><button id="reset">Reset</button>
-        </div>
+
+      <div class="options" id="drawTools" hidden>
+        <button id="ink" aria-pressed="true">Lift pen</button
+        ><button id="erase">Clear</button><button id="save">Save PNG</button>
       </div>
-      <p class="help" id="help"></p>
+      <div class="options" id="clipTools" hidden>
+        <button id="change">Change video</button
+        ><button id="remove">Remove</button>
+      </div>
       <footer>
-        <div>
-          <h2>How does the phone replace the wiring?</h2>
+        <details>
+          <summary>Tips for tracking</summary>
           <p>
-            Choose Use real objects. Show the phone three positions for each
-            coloured mark. Its camera tracks the marks and its processor turns
-            their positions into speed and direction. Only the fan on screen
-            changes.
+            Keep the phone steady. Tap a distinct detail like a logo, a seam or
+            a handle. Slide the object without covering that spot. Tap again to
+            pick something else. The camera and any video you choose stay on
+            your device.
           </p>
-        </div>
+        </details>
         <div>
-          <h2>How would a designer measure this?</h2>
-          <p>
-            Time a task across two layouts and check for mistakes. The second
-            experiment uses a washing machine panel.
-          </p>
-          <a href="washer.html">Open the layout test →</a>
+          <a href="fan.html">Fan test</a> ·
+          <a href="washer.html">Washer test</a>
         </div>
       </footer>
     </main>

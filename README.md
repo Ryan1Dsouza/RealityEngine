@@ -1,39 +1,39 @@
 # RealityEngine
 
-**Test how people use a product before you build the electronics.**
+**Turn an object on your desk into a control using your phone.**
 
-Imagine you’re designing a desk fan. Should people turn a knob or push a slider to switch it on? With RealityEngine, you can try both designs using the same piece of cardboard, a bottle cap, a pen and a phone.
+[**Open the live demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) · iQOO Builders Cup · Open Innovation
 
-[**Try the fan demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) · iQOO Builders Cup · Open Innovation
+Imagine trying a new room layout. A mug on your desk represents a chair on the floor plan. Slide the mug towards the door. The chair follows, and the plan tells you if the door can still open.
 
-![Phone above cardboard. The camera tracks a cap and pen to change the speed and direction of a simulated fan.](demo/setup.svg)
+![Desk preview with the selected mug on the left and the chair it moves on the right](demo/objects.png)
 
-### Try it in 30 seconds
+### Try it with something nearby
 
-1. Give someone the demo without showing them the diagram. Ask them to start the fan. The demo explains what their first choice did.
-2. Set the fan to **Low** and aim it **Right**.
-3. Choose **Swap functions**. The two objects trade jobs. Try the same task again.
+1. Open the demo on your phone and choose **Use my camera**.
+2. Point at an object. Tap a distinctive detail on screen, like a logo on a mouse or the handle of a mug.
+3. Keep the phone steady and slide the object. Tap another object whenever you want to switch.
 
-If several people reach for the slider first and the fan stays off, you’ve found a reason to rethink the design. You can try the change immediately, before ordering parts or wiring a second prototype.
+No stickers, special colours or calibration steps. To try it without a camera, drag the illustrated mug, mouse or pencil.
 
-### Where the phone comes in
+### Give the same object a different job
 
-The [on-screen example](demo/fan.png) lets you try the idea with taps. Choose **Use real objects** on a phone to try a physical prototype.
+| Choose | What happens |
+| --- | --- |
+| Move a chair | Explore a sample floor plan. Check for furniture overlaps and a blocked doorway. |
+| Draw | Move the object like a pen. Lift it digitally between strokes and save your sketch as a PNG. |
+| Scrub video | Pick a video on your device. Slide the object left or right to find a frame. |
 
-1. Prop the phone above a sheet of cardboard. Put a bright pink dot near the edge of a large cap or paper disc. Wrap a bright green tab around a pen.
-2. Start the camera. Turn the cap in place and slide the pen. Save the left, middle and right positions of both marks when prompted.
-3. Move either object. The phone’s camera sees the marks. Its processor works out which position each one is in and updates the virtual fan. Cover a mark and the simulation pauses.
+A designer can try different physical controls before wiring a prototype. For example, does someone find a video frame more easily by sliding a mouse or a small box? A team can try both with the same phone and video.
 
-The phone does the sensing and runs the simulation locally. No video is uploaded or saved. The fan is simulated, so this tests **how people use the controls**. It can’t tell you how much air a motor would move.
+### What the phone does
 
-### How would a team compare designs?
+The camera captures your desk. The phone’s processor compares a small patch around your tap with each new frame. Its position drives the selected action. Images and video stay in the browser on your device.
 
-[Try the washing machine test](https://ryan1dsouza.github.io/RealityEngine/demo/washer.html) to see how a changed layout can cause a mistake. Set **Cotton + Low** on both panels. Compare time, final settings and gaps in tracking, then export the results. [Printable panels](demo/panels.pdf)
+This is one-object tracking. It works best when a detail stays visible as you slide it. A shiny surface, identical patterns, a hand, rotation or camera movement can cause it to lose the object or follow the wrong spot. Tap again to pick it up. The demo uses a sample floor plan.
 
-### What’s built
+### Earlier design experiments
 
-This browser prototype uses two coloured marks and preset examples. It has automated tests with simulated camera input. Real phone performance still needs testing.
+[Fan controls](https://ryan1dsouza.github.io/RealityEngine/demo/fan.html) and [washer layouts](https://ryan1dsouza.github.io/RealityEngine/demo/washer.html) show how to compare physical interfaces. Those experiments use marked props in camera mode. The main demo works without them.
 
-The planned Android app will let a designer arrange a new panel, confirm labels read by on-device AI and demonstrate a task to reuse across revisions. Automatic recognition of arbitrary objects and layouts is future work.
-
-[Android build plan](PLAN.md) · [Run the tests](tests/README.md)
+[How it works and what’s next](PLAN.md) · [Browser tests](tests/README.md)

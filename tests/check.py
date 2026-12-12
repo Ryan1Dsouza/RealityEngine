@@ -10,7 +10,7 @@ DEMO = Path(__file__).resolve().parents[1] / "demo" / "washer.html"
 
 
 def test_fan(page):
-    page.goto(DEMO.with_name("index.html").as_uri())
+    page.goto(DEMO.with_name("fan.html").as_uri())
     expect(page.locator("#roles")).to_be_hidden()
     page.locator("#penTouch").click()
     expect(page.locator("#question")).to_contain_text("pen first")
