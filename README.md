@@ -1,33 +1,37 @@
 # RealityEngine
 
-**Turn a nearby object into a digital control with your phone camera.**
+**Use an object on your desk as a physical control for a 3D design.**
 
 [**Open the live demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) · iQOO Builders Cup · Open Innovation
 
-1. Choose **Open camera**. Point your phone at a key, a pen or something else you can slide.
-2. Tap a clear detail on the object in the camera view.
-3. Keep the phone steady and move the object. A line follows it on the screen.
+Point your phone at something you can slide, like a pen or a key. The phone’s camera follows the detail you tap. Its processor turns that motion into edits to a 3D pen holder. You can try different physical controls without wiring a prototype.
 
-The phone does the sensing and processing. No markers, special colours or calibration steps. The camera starts only when you ask. Frames stay in your browser.
+### Make a pen holder
 
-## What could a designer test?
+1. Choose **Open camera**. Hold the phone steady or prop it up.
+2. Tap a clear detail on the object in the camera view. Keep that spot visible as you move.
+3. Slide sideways to change the base diameter. Move towards the top of the camera view to make the holder taller.
+4. Choose **Shape** to adjust the rim and middle, or **View** to turn the model and look inside.
+5. Tap **Hold** to freeze your design. **Save STL** downloads a 3D model in millimetres.
 
-Imagine designing a physical slider for a video editor. Would a long, narrow control feel easier to position than a small, flat one? Try a pen and an eraser before building the electronics.
+Your object acts as the controller. The pen holder is a customisable model, so the dimensions shown describe the holder you’re designing. The phone doesn’t scan or measure your key or pen.
 
-Choose **Slider**. Move the object to level 2, tap **Test slider** and slide to the highlighted level. Hold it there for half a second. Tap a second object and repeat from level 2. The phone shows the two times together. You can enable tones and feel a short vibration on supported devices.
+### Give the object another job
 
-## Three ways to use one object
-
-| Control | What your movement does |
+| Control | Try this |
 | --- | --- |
-| Draw | Trace a line over the camera view. Save the drawing as a PNG without the camera image. |
-| Slider | Change levels and test how quickly you can reach a target. |
-| Video | Pick a local video. Slide left to rewind and right to skip ahead. |
+| Draw | Trace a shape by moving the object. Save the lines as a PNG without the camera image. |
+| Slider | Move between five levels. Try optional tones and vibration on supported phones. |
+| Video | Choose a video on your device. Slide left to rewind or right to skip ahead. |
 
-## What works today
+### What can a designer learn?
 
-The browser follows one visible detail at a time. A textured corner or logo works best. Covering it, turning the object or moving the phone can interrupt tracking. Tap again to select a new detail.
+A team designing a physical slider could compare a pen with an eraser. Start at level 2, tap **Test slider**, then move to the highlighted level and hold it for half a second. Tap the second object and repeat from level 2. The app shows the two times together.
 
-The prototype uses image matching. On-device AI for selecting and tracking a whole object is planned for Android. Automated checks use simulated camera feeds. Physical phone performance still needs testing.
+### What runs on the phone?
 
-[How tracking works](PLAN.md) · [Run the tests](tests/README.md)
+The browser tracks a single visual detail and renders the model locally. Camera frames and selected videos stay on the device. The demo needs no markers, special colours or sign-in.
+
+A clear logo or corner works better than a blank or reflective surface. If a hand covers the detail, the app pauses and looks for it again. Tap again to select a different spot. Moving the phone can also move the control.
+
+[Tracking and modelling](PLAN.md) · [Browser checks and phone test plan](tests/README.md)

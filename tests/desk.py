@@ -1,19 +1,43 @@
 """Object studio checks. Use a synthetic live camera. No recording of the user."""
+
 from pathlib import Path
 import os
+import struct
+from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
 
 
-URL = (Path(__file__).resolve().parents[1] / "demo" / "index.html").as_uri()
+URL = (
+    os.getenv("DEMO_URL")
+    or (Path(__file__).resolve().parents[1] / "demo" / "index.html").as_uri()
+)
+
+
+def check_stl(data, form):
+    count = struct.unpack_from("<I", data, 80)[0]
+    assert len(data) == 84 + count * 50 and count > 1000
+    edges = Counter()
+    corners = set()
+    for i in range(count):
+        nums = struct.unpack_from("<12f", data, 84 + i * 50)
+        a, b, c = nums[3:6], nums[6:9], nums[9:12]
+        assert len({a, b, c}) == 3
+        assert 0.999 < sum(n * n for n in nums[:3]) < 1.001
+        corners.update([a, b, c])
+        edges.update([(a, b), (b, c), (c, a)])
+    assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
+    assert max(z for x, y, z in corners) == form["height"]
+    print("Closed mesh with consistent winding,", count, "triangles")
 
 
 def test_desk_camera(page, portrait):
-    page.goto(URL)
+    page.goto(URL, wait_until="domcontentloaded", timeout=45000)
     expect(page.locator("#live")).to_be_hidden()
     expect(page.locator("#start")).to_be_visible()
     assert page.evaluate("!document.querySelector('#feed').srcObject")
-    page.evaluate("""portrait=>{
+    page.evaluate(
+        """portrait=>{
         const frame=document.createElement('canvas');
         frame.width=512;frame.height=portrait?768:384;
         const c=frame.getContext('2d');
@@ -42,26 +66,53 @@ def test_desk_camera(page, portrait):
         window.paint=(...sample)=>{args=sample;draw(...args)};
         window.paint(64,96);
         setInterval(()=>draw(...args),40);
-    }""", portrait)
+    }""",
+        portrait,
+    )
     page.locator("#start").click()
     expect(page.locator("#which")).to_have_text("Tap to pick")
+    page.wait_for_function("lastFrame>0")
+    expect(page.locator("#model")).to_have_attribute("aria-pressed", "true")
     box = page.locator("#input").bounding_box()
     tap = page.touchscreen.tap if portrait else page.mouse.click
 
     def pick(x, y):
-        tap(box["x"] + x * box["width"]/256, box["y"] + y * box["height"]/192)
+        tap(box["x"] + x * box["width"] / 256, box["y"] + y * box["height"] / 192)
 
     pick(128, 45)
     expect(page.locator("#which")).to_have_text("Tap again")
     pick(64, 96)
     expect(page.locator("#which")).to_have_text("Tracking")
+    base = page.evaluate("({...form})")
+    page.evaluate("paint(95,77)")
+    page.wait_for_function("form.width>85 && form.height>105")
+    page.locator("#shape").click()
+    page.evaluate("paint(122,60)")
+    page.wait_for_function("form.flare>5 && form.waist>1")
+    page.locator("#orbit").click()
+    page.evaluate("paint(157,76)")
+    page.wait_for_function("form.azimuth>.7")
+    page.locator("#hold").click()
+    frozen = page.evaluate("({...form})")
+    page.evaluate("paint(136,64)")
+    page.wait_for_function("Math.abs(pos[0]*256-136)<3")
+    assert frozen == page.evaluate("form")
+    with page.expect_download() as export:
+        page.locator("#exportModel").click()
+    check_stl(export.value.path().read_bytes(), frozen)
+    page.locator("#hold").click()
+    page.locator("#resetModel").click()
+    assert base == page.evaluate("form")
+    page.locator("#draw").click()
+    page.evaluate("paint(64,96)")
+    page.wait_for_function("Math.abs(pos[0]*256-64)<3")
     page.evaluate("paint(78,100,.09)")
     page.wait_for_function("Math.abs(pos[0]*256-78)<3")
     page.evaluate("paint(157,69)")
     page.wait_for_function("Math.abs(pos[0]*256-157)<3 && Math.abs(pos[1]*192-69)<3")
     page.evaluate("paint(null)")
     expect(page.locator("#which")).to_have_text("Paused")
-    before=page.locator("#paper").evaluate("c=>c.toDataURL()")
+    before = page.locator("#paper").evaluate("c=>c.toDataURL()")
     page.wait_for_timeout(160)
     assert before == page.locator("#paper").evaluate("c=>c.toDataURL()")
     page.evaluate("paint(100,79)")
@@ -104,24 +155,31 @@ def test_desk_camera(page, portrait):
         page.locator("#remove").click()
         assert page.evaluate("!clip.src")
     page.locator("#draw").click()
-    pick(193,137)
+    pick(193, 137)
     expect(page.locator("#which")).to_have_text("Tracking")
     page.locator("#stop").click()
     assert page.evaluate("camera.getTracks()[0].readyState") == "ended"
-    page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw Error('denied')}}")
+    page.evaluate(
+        "() => {navigator.mediaDevices.getUserMedia=async()=>{throw Error('denied')}}"
+    )
     page.locator("#start").click()
     expect(page.locator("#notice")).to_contain_text("Camera unavailable")
     expect(page.locator("#welcome")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    print("Tap, motion, low contrast, occlusion, recovery, reassignment and stop passed at", page.viewport_size)
+    print(
+        "Tap, motion, low contrast, occlusion, recovery, reassignment and stop passed at",
+        page.viewport_size,
+    )
 
 
 if __name__ == "__main__":
     with sync_playwright() as driver:
         browser = driver.chromium.launch(channel=os.getenv("BROWSER_CHANNEL"))
         for portrait in (False, True):
-            page = browser.new_page(viewport={"width":360 if portrait else 1120,"height":800},
-                                    has_touch=portrait)
+            page = browser.new_page(
+                viewport={"width": 360 if portrait else 1120, "height": 800},
+                has_touch=portrait,
+            )
             page.set_default_timeout(7500)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))

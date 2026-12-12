@@ -1,7 +1,7 @@
 // All three controls receive the same normalised point from the camera.
 const paper = $("paper"),
   pen = paper.getContext("2d");
-let action = "draw",
+let action = "model",
   previous = null,
   inking = true,
   hasInk = false;
@@ -35,6 +35,7 @@ $("ink").onclick = () => {
   previous = null;
   $("ink").textContent = inking ? "Lift pen" : "Lower pen";
   if (valid && inking) trace(...pos);
+  if (valid) guideMovement();
 };
 $("erase").onclick = resetPaper;
 $("save").onclick = () => {
@@ -204,6 +205,7 @@ clip.onerror = () => {
   $("problem").textContent = "Could not play that file. Try another video.";
 };
 function applyPosition() {
+  if (action === "model") adjustModel(...pos);
   if (action === "draw") trace(...pos);
   if (action === "level") runSlider(pos[0]);
   if (action === "scrub") seek(pos[0]);
@@ -214,8 +216,10 @@ function assign(name) {
   level = 0;
   endTrial();
   levels.forEach((el) => el.classList.remove("current"));
-  for (const key of ["draw", "level", "scrub"])
+  for (const key of ["model", "draw", "level", "scrub"])
     $(key).setAttribute("aria-pressed", name === key);
+  $("modelling").hidden = name !== "model";
+  rebaseModel();
   paper.hidden = $("drawing").hidden = name !== "draw";
   $("levels").hidden = name !== "level";
   $("movie").hidden = name !== "scrub";
@@ -224,5 +228,5 @@ function assign(name) {
     guideMovement();
   }
 }
-for (const name of ["draw", "level", "scrub"])
+for (const name of ["model", "draw", "level", "scrub"])
   $(name).onclick = () => assign(name);

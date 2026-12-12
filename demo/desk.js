@@ -10,27 +10,58 @@ let stream = null,
   valid = false,
   pos = [0, 0];
 
-// Crop exactly the area shown by the camera, including portrait video.
+// Paint the preview first, then measure that exact image. The preview, tap,
+// tracking box and drawing share one 4:3 coordinate system.
 const w = 256,
   h = 192,
   tracker = patchTracker(w, h);
+const view = $("view"),
+  image = view.getContext("2d", { alpha: false });
 const canvas = document.createElement("canvas");
 canvas.width = w;
 canvas.height = h;
 const ctx = canvas.getContext("2d", { willReadFrequently: true });
-function frame() {
+let videoTick = null,
+  paintTick = null,
+  lastTime = -1,
+  lastFrame = 0,
+  missingSince = null;
+function pixels() {
+  ctx.drawImage(view, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
+}
+function schedule() {
+  if (!stream) return;
+  if (feed.requestVideoFrameCallback) {
+    videoTick = feed.requestVideoFrameCallback(drawCameraFrame);
+  } else paintTick = requestAnimationFrame(drawCameraFrame);
+}
+function drawCameraFrame() {
+  if (!stream) return;
+  const fallback = paintTick !== null;
+  videoTick = paintTick = null;
+  schedule();
   if (
-    !stream ||
-    feed.readyState < 2 ||
+    document.hidden ||
     feed.paused ||
+    feed.readyState < 2 ||
     stream.getVideoTracks()[0]?.muted
   )
-    return null;
+    return;
+  if (
+    fallback &&
+    (lastTime === feed.currentTime || performance.now() - lastFrame < 24)
+  )
+    return;
   const vw = feed.videoWidth,
     vh = feed.videoHeight,
     scale = Math.min(vw / w, vh / h);
-  if (!scale) return null;
-  ctx.drawImage(
+  if (!scale) return;
+  if (!tracking && $("which").textContent === "Waiting")
+    status("Tap to pick", "Tap a detail on the object in the camera view.");
+  lastTime = feed.currentTime;
+  lastFrame = performance.now();
+  image.drawImage(
     feed,
     (vw - scale * w) / 2,
     (vh - scale * h) / 2,
@@ -38,11 +69,35 @@ function frame() {
     scale * h,
     0,
     0,
-    w,
-    h,
+    view.width,
+    view.height,
   );
-  return ctx.getImageData(0, 0, w, h).data;
+  if (tracking) follow(tracker.locate(pixels()));
 }
+function cancelLoop() {
+  if (videoTick !== null) feed.cancelVideoFrameCallback(videoTick);
+  if (paintTick !== null) cancelAnimationFrame(paintTick);
+  videoTick = paintTick = null;
+  lastFrame = 0;
+  lastTime = -1;
+  image.clearRect(0, 0, view.width, view.height);
+}
+// A stopped video stream produces no callbacks. Never credit a frozen image.
+setInterval(() => {
+  if (!stream || document.hidden) return;
+  if (tracking && performance.now() - lastFrame > 400) follow(null);
+  // Some devices suspend frame callbacks when switching applications.
+  if (
+    videoTick !== null &&
+    !feed.paused &&
+    performance.now() - lastFrame > 550 &&
+    feed.currentTime !== lastTime
+  ) {
+    feed.cancelVideoFrameCallback(videoTick);
+    videoTick = null;
+    drawCameraFrame();
+  }
+}, 150);
 function status(tag, detail, warn = false) {
   $("state").textContent = detail;
   $("which").textContent = tag;
@@ -50,7 +105,10 @@ function status(tag, detail, warn = false) {
 }
 function guideMovement() {
   const detail = {
-    draw: "Slide the object to draw. Tap a different object to switch.",
+    model: modelHint(),
+    draw: inking
+      ? "Slide the object to draw. Tap a new detail to switch."
+      : "Drawing paused. Tap Lower pen to continue.",
     level: "Slide the object left or right to change levels.",
     scrub: "Slide left or right to move through your video.",
   };
@@ -63,13 +121,12 @@ function position(x, y) {
   applyPosition();
 }
 function pick(x, y) {
-  const pixels = frame();
-  if (!pixels) {
+  if (!lastFrame || performance.now() - lastFrame > 400) {
     status("Waiting", "Camera is warming up. Tap again in a moment.");
     return;
   }
   previous = null;
-  const model = tracker.pick(pixels, x * w, y * h);
+  const model = tracker.pick(pixels(), x * w, y * h);
   tracking = valid = !!model;
   target.hidden = !tracking;
   level = 0;
@@ -83,59 +140,57 @@ function pick(x, y) {
     );
     return;
   }
-  target.style.width = ((2 * model.r) / w) * 100 + "%";
-  target.style.height = ((2 * model.r) / h) * 100 + "%";
+  missingSince = null;
+  rebaseModel();
   if (action !== "level") pulse();
   follow(model, true);
 }
 function follow(match, fresh = false) {
   if (!match) {
     if (!valid) return;
-    valid = false;
+    if (missingSince === null) missingSince = performance.now();
     previous = null;
-    endTrial(trial ? "Test stopped because tracking was lost." : "");
+    if (trial) trial.reached = null;
     target.classList.add("lost");
-    status("Paused", "Show the tapped detail again or tap a new one.", true);
+    // Freeze immediately. A single blurry frame should not cancel a test.
+    if (performance.now() - missingSince < 175) return;
+    valid = false;
+    endTrial(trial ? "Test stopped because tracking was lost." : "");
+    status("Paused", "Show the same detail again or tap to reselect.", true);
     return;
   }
   const x = (match.x + match.dx) / w,
     y = (match.y + match.dy) / h;
   if (fresh || !valid || Math.hypot(x - pos[0], y - pos[1]) > 0.22)
     previous = null;
+  if (!valid && !fresh) rebaseModel();
+  const refresh = !valid || fresh || missingSince !== null;
   if (
-    fresh ||
-    !valid ||
-    Math.abs(x - pos[0]) * w >= 1.5 ||
-    Math.abs(y - pos[1]) * h >= 1.5
+    refresh ||
+    Math.abs(x - pos[0]) * w >= 0.85 ||
+    Math.abs(y - pos[1]) * h >= 0.85
   )
     position(x, y);
-  if (!valid || fresh) {
+  target.style.width = ((2 * match.r) / w) * 100 + "%";
+  target.style.height = ((2 * match.r) / h) * 100 + "%";
+  if (refresh) {
     guideMovement();
     target.classList.remove("lost");
     $("trial").disabled = false;
   }
   valid = true;
+  missingSince = null;
   checkTrial();
 }
-surface.addEventListener("click", (event) => {
-  if (!stream) return;
-  const b = surface.getBoundingClientRect();
-  pick((event.clientX - b.left) / b.width, (event.clientY - b.top) / b.height);
+// Select from the frame the user touches, before a delayed click or redraw.
+surface.addEventListener("pointerdown", (event) => {
+  if (!stream || !event.isPrimary || event.button !== 0) return;
+  const b = view.getBoundingClientRect();
+  pick(
+    clamp((event.clientX - b.left) / b.width),
+    clamp((event.clientY - b.top) / b.height),
+  );
 });
-let lastTime = -1,
-  lastFrame = 0;
-setInterval(() => {
-  if (!stream || !tracking || document.hidden) return;
-  if (feed.currentTime === lastTime) {
-    if (performance.now() - lastFrame > 450) follow(null);
-    return;
-  }
-  lastFrame = performance.now();
-  lastTime = feed.currentTime;
-  const pixels = frame();
-  follow(pixels ? tracker.locate(pixels) : null);
-}, 60);
-
 function notice(message, error = false) {
   $("notice").textContent = message;
   $("notice").classList.toggle("error", error);
@@ -154,8 +209,8 @@ function cameraMode(on) {
   if (on) {
     inking = true;
     $("ink").textContent = "Lift pen";
-    assign("draw");
-    status("Tap to pick", "Tap a detail on the object in the camera view.");
+    assign("model");
+
     window.scrollTo(0, 0);
   } else notice("Video stays on your device.");
 }
@@ -163,6 +218,7 @@ function stopCamera() {
   request++;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  cancelLoop();
   feed.srcObject = null;
   ctx.clearRect(0, 0, w, h);
   cameraMode(false);
@@ -195,9 +251,14 @@ $("start").onclick = async () => {
     device.getVideoTracks()[0].onended = () => {
       if (request === id) stopCamera();
     };
+    cameraMode(true);
+    status("Starting", "Waiting for the camera.");
     feed.srcObject = device;
     await feed.play();
-    if (id === request) cameraMode(true);
+    if (id === request) {
+      status("Tap to pick", "Tap a detail on the object in the camera view.");
+      drawCameraFrame();
+    }
   } catch (error) {
     if (id !== request) return;
     stopCamera();
@@ -215,6 +276,10 @@ document.addEventListener("visibilitychange", () => {
     feed
       .play()
       .catch(() => status("Paused", "Restart the camera to resume.", true));
+  if (document.hidden) {
+    previous = null;
+    lastFrame = 0;
+  }
   if (document.hidden && trial)
     endTrial("Test stopped while the page was hidden.");
 });

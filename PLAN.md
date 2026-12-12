@@ -1,27 +1,30 @@
-# How the phone turns movement into input
+# From a tap to a model
 
-1. The browser requests a rear camera when available. It crops each frame to the area shown on screen.
-2. A tap selects a small image patch. The tracker expands the patch if its colours are too uniform.
-3. The phone compares the patch with nearby pixels in the next frame. A weak match triggers a wider search. An uncertain match pauses the control. Tap again to select a new detail.
-4. The selected point drives a pen stroke, a five-level slider or a position in a local video. Switching controls keeps the same selection.
+The phone supplies the camera, display and processing for the prototype. An everyday object can take the place of a dedicated physical controller while a designer experiments with how a product should respond.
 
-The slider can play a short tone through the speaker. It also requests vibration when the level changes on devices that support it. The camera never needs microphone access.
+## Following a detail
 
-## What the timing means
+- **Preview.** The camera and the overlay use the same 4:3 image. The app samples the frame on screen when a finger touches it. New video frames drive the updates. Older browsers can use the display refresh loop.
+- **Matching.** The tracker looks near the last motion estimate, compares patterns under different brightness, angle and scale, then searches more widely if needed. The original reference stays fixed to limit drift.
+- **Recovery.** When a match is uncertain, input freezes. A very brief miss can recover without interrupting a timed test. A longer gap pauses tracking, cancels the test and breaks the drawing stroke. The model keeps its shape when the object returns.
 
-The timer starts when someone taps **Test slider**. It ends when the selected point stays on the target for half a second. Losing tracking cancels the attempt. The page compares completed attempts from the same starting level in the current session. Times include the hold. The person running the test chooses which objects to compare.
+This is local image matching. It does not recognise object names or determine their real dimensions. Repeated textures, blur, reflections, sharp turns, strong shadows and camera movement can cause errors.
 
-This is an informal prototype. A fairer study would vary which object goes first, repeat each task several times and count failed attempts.
+## Building a real 3D shape
 
-## Where it can fail
+The first tap sets the starting point. Moving sideways and vertically changes a pair of parameters. Each tool starts from the current design, so the user can switch between adjusting size, shaping the profile and inspecting the model. Hold and Resume let the user reposition the physical controller.
 
-The tracker follows appearance. It cannot identify an object by name or separate the motion of the phone from the motion of the object. Similar patterns can fool it. Reflections, rotation and hands covering the selection can cause it to lose the target.
+The app creates a mesh from rings at different heights, with a base, fluted outer wall, rounded rim and hollow interior. The local renderer projects these triangles with a depth buffer. The STL download uses the same mesh in millimetres. Rotating the view changes the camera angle without changing the exported shape.
 
-## Android plan
+## Comparing two physical controls
 
-- Compare the current tracker with an on-device segmentation model that can outline the object under a tap. Measure loss of tracking and wrong matches on everyday objects in different lighting.
-- Test whether phone motion sensors can help distinguish camera movement from an intentional slide.
-- Let a designer map several objects to different controls and save a task to repeat across layouts.
+The slider uses five levels and a small dead band around each boundary to limit unwanted switching. The phone can play tones and request vibration. The timer includes a half-second hold at the target. Results from the same starting level are compared within the current session. A team can repeat the task in different orders and record failed trials as well as successful ones.
+
+## Next experiments
+
+- Compare the current tracker with on-device segmentation when hands obscure the selected object.
+- Test camera motion compensation using the phone’s motion sensors.
+- Let a designer bind more than one object to independent controls on the same model.
 
 ## Related work
 

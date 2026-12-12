@@ -10,12 +10,13 @@
     <title>RealityEngine · Control with real objects</title>
     <meta
       name="description"
-      content="Open your phone camera, tap an object and move it to draw, test a slider or control a video."
+      content="Use a nearby object as a 3D modelling tool. Tap it in the camera view and slide it to shape a desk cup."
     />
-    <link rel="stylesheet" href="desk.css?v=3" />
-    <script src="match.js" defer></script>
-    <script src="desk.js?v=3" defer></script>
-    <script src="controls.js?v=3" defer></script>
+    <link rel="stylesheet" href="desk.css?v=4" />
+    <script src="match.js?v=4" defer></script>
+    <script src="desk.js?v=4" defer></script>
+    <script src="controls.js?v=4" defer></script>
+    <script src="model.js?v=4" defer></script>
   </head>
   <body>
     <svg aria-hidden="true" width="0" height="0" style="position: absolute">
@@ -53,10 +54,10 @@
     <main>
       <section id="welcome">
         <div class="lead">
-          <h1>Turn a nearby object into a digital control.</h1>
+          <h1>Design in 3D with an object on your desk.</h1>
           <p class="intro">
-            Aim your phone camera at a key, a pen or another object. Tap it on
-            screen, then slide it across your desk to draw.
+            Point your phone at a key, a pen or another object. Tap it on
+            screen, then slide it to shape a 3D pen holder.
           </p>
           <button id="start">
             <svg aria-hidden="true"><use href="#camera" /></svg
@@ -94,16 +95,15 @@
             <div>
               <h2>Move the real object</h2>
               <p>
-                Watch a line follow it on screen. You can also control a slider
-                or a video.
+                Slide sideways to change the width. Move up to make the holder
+                taller.
               </p>
             </div>
           </li>
         </ol>
         <p class="purpose">
-          <b>Why try this?</b> Test a physical control before you wire it. Try a
-          key and an eraser as sliders. Which one helps you reach the target
-          faster?
+          <b>One object, different controls.</b> Save your design as a 3D file,
+          or use the same object to draw, test a slider or move through a video.
         </p>
       </section>
       <section id="live" hidden>
@@ -113,7 +113,19 @@
         </div>
         <div class="bench">
           <div id="input">
-            <video id="feed" autoplay muted playsinline></video>
+            <video
+              id="feed"
+              autoplay
+              muted
+              playsinline
+              aria-hidden="true"
+            ></video>
+            <canvas
+              id="view"
+              width="768"
+              height="576"
+              aria-label="Live camera. Tap a detail to track it."
+            ></canvas>
             <canvas
               id="paper"
               width="960"
@@ -123,9 +135,15 @@
             <div id="target" aria-hidden="true" hidden></div>
           </div>
           <div class="controls">
-            <h2>Choose a control</h2>
             <nav aria-label="Object action">
-              <button id="draw" aria-pressed="true">
+              <button id="model" aria-pressed="true">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M2 6l10-5 10 5v12l-10 5-10-5ZM2 6l10 5 10-5M12 11v12"
+                  /></svg
+                >3D
+              </button>
+              <button id="draw" aria-pressed="false">
                 <svg aria-hidden="true"><use href="#pencil" /></svg>Draw
               </button>
               <button id="level" aria-pressed="false">
@@ -135,7 +153,39 @@
                 <svg aria-hidden="true"><use href="#film" /></svg>Video
               </button>
             </nav>
-            <div id="drawing">
+            <div id="modelling">
+              <div class="workshop">
+                <canvas
+                  id="design"
+                  width="480"
+                  height="320"
+                  aria-label="3D pen holder"
+                ></canvas>
+                <div id="modelTools" aria-label="3D tools">
+                  <button id="size" aria-pressed="true">Size</button>
+                  <button id="shape" aria-pressed="false">Shape</button>
+                  <button id="orbit" aria-pressed="false">View</button>
+                </div>
+              </div>
+              <div class="measure">
+                <b id="dimensions"></b><span id="profile"></span>
+              </div>
+              <div class="tools">
+                <button id="hold">Hold</button
+                ><button id="resetModel">Reset</button
+                ><button id="exportModel">Save STL</button>
+              </div>
+              <details>
+                <summary>How to shape the model</summary>
+                <p>
+                  Slide the object sideways or up and down. Size changes the
+                  base and height. Shape adjusts the rim and middle. View turns
+                  the model. Tap Hold to reposition the object, then Resume.
+                  Save STL downloads the shape in millimetres.
+                </p>
+              </details>
+            </div>
+            <div id="drawing" hidden>
               <p>
                 Tap Lift pen to pause drawing while you move the object. Save
                 PNG exports just your lines.
@@ -180,9 +230,9 @@
             <details>
               <summary>Tracking tips</summary>
               <p>
-                Keep the tapped detail visible. Slide slowly without rotating
-                it. If tracking slips, tap the object again. For plain objects,
-                try a corner against a contrasting surface.
+                Keep the phone still and leave the tapped detail visible. Tap
+                again to select a new spot. For plain objects, try a corner
+                against a contrasting surface.
               </p>
             </details>
           </div>
