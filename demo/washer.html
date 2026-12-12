@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RealityEngine | Panel lab</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="tracking.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b><i>◩</i> RealityEngine</b><small>Panel lab &nbsp; / &nbsp; 01</small>
+      </header>
+      <a href="index.html">← Back to the fan prototype</a>
+      <h1>Would a redesign cause mistakes?</h1>
+      <p>
+        A designer has moved the spin slider and reversed its labels. Test the
+        same goal on both paper layouts to see how a familiar movement can now
+        select the wrong speed. This experiment knows both layouts in advance.
+      </p>
+      <p>
+        Start a trial. Pick Cotton and slide left on A. Finish, switch to B and
+        repeat. What changed?
+      </p>
+      <section>
+        <article>
+          <nav class="space">
+            <div class="row">
+              <button id="a" class="on">A · Dial left</button
+              ><button id="b">B · Dial right</button>
+            </div>
+            <button id="cam">Use camera</button>
+          </nav>
+          <canvas
+            id="panel"
+            width="720"
+            height="402"
+            aria-label="Interactive control panel. Select dial stops and slider ticks."
+          ></canvas>
+          <div id="signal" aria-live="polite">Checking both markers…</div>
+          <div class="keys" id="keys">
+            <button id="cycle">Turn dial</button
+            ><button id="spin">Move slider</button>
+          </div>
+          <div id="instruction"></div>
+          <p id="warning" role="alert"></p>
+          <div class="row">
+            <button id="cover">Hide dial</button
+            ><button id="reset">Reset controls</button
+            ><button id="teach">Use current settings as goal</button>
+          </div>
+          <details>
+            <summary>Try real objects</summary>
+            <p>
+              <a href="panels.pdf">Print the panels</a> at actual size. Match
+              the preview edges to the black frame.
+            </p>
+            <p>
+              Put a vivid pink dot near the rim of a large cardboard disc and a
+              bright green tab on a sliding card. Use a fixed rear camera
+              directly overhead. Match the dot and tab to the dotted guides. Use
+              a neutral background and diffuse light. For B, move both controls
+              to the opposite guides. These are fixed guides, not automatic
+              calibration.
+            </p>
+            <p>
+              Use HTTPS or localhost if your browser blocks camera access. No
+              video leaves this tab. Tracking uses colour thresholds, not hand
+              recognition. Other pink or green objects may cause errors. Never
+              use this to control real appliances.
+            </p>
+          </details>
+        </article>
+        <article>
+          <small
+            >Task card &nbsp; / &nbsp; <span id="mode">Simulator</span></small
+          >
+          <h2>Set the cycle and speed</h2>
+          <div id="target"></div>
+          <p class="muted">
+            Either order is valid. Start from a different setting.
+          </p>
+          <small>Observed settings</small>
+          <div id="read"></div>
+          <div class="row">
+            <button id="start" disabled>Start trial</button
+            ><button id="cancel" hidden>Cancel</button><b id="clock">0.0 s</b>
+          </div>
+          <p id="hint" role="status" class="muted">
+            Reach the goal, then finish the trial.
+          </p>
+          <small>Event log</small>
+          <div id="events" aria-live="polite">Ready for your first trial.</div>
+        </article>
+      </section>
+      <article id="history">
+        <div class="row space">
+          <h2>Trial history</h2>
+          <div class="row">
+            <button id="save">Export CSV</button
+            ><button id="clear">Clear</button>
+          </div>
+        </div>
+        <p id="summary">
+          Completed trials stay in this tab until you reload or clear them.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Layout</th>
+              <th>Input</th>
+              <th>Goal</th>
+              <th>Time</th>
+              <th>Changes</th>
+              <th>Gaps</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="muted">
+          A gap means tracking was uncertain. Time includes gaps. Changes during
+          gaps are unknown. The median includes only matched trials from the
+          same starting settings, goal and input.
+        </p>
+      </article>
+    </main>
+    <video id="video" muted playsinline hidden></video>
+  </body>
+</html>

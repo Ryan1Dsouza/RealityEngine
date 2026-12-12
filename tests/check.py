@@ -6,7 +6,69 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-DEMO = Path(__file__).resolve().parents[1] / "demo" / "index.html"
+DEMO = Path(__file__).resolve().parents[1] / "demo" / "washer.html"
+
+
+def test_fan(page):
+    page.goto(DEMO.with_name("index.html").as_uri())
+    expect(page.locator("#roles")).to_be_hidden()
+    page.locator("#penTouch").click()
+    expect(page.locator("#question")).to_contain_text("pen first")
+    expect(page.locator("#speed")).to_have_text("Off")
+    page.locator("#reset").click()
+    page.locator("#capTouch").click()
+    expect(page.locator("#question")).to_contain_text("cap first")
+    page.locator("#pen").click()
+    expect(page.locator("#status")).to_contain_text("Goal met")
+    page.locator("#swap").click()
+    expect(page.locator("#speed")).to_have_text("High")
+    expect(page.locator("#direction")).to_have_text("Centre")
+    page.locator("#cap").click()
+    for _ in range(2):
+        page.locator("#pen").click()
+    expect(page.locator("#status")).to_contain_text("Goal met")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("Both first choices and swapped fan controls passed at", page.viewport_size["width"])
+
+
+def test_fan_camera(page):
+    page.evaluate("""() => {
+      const frame=document.createElement('canvas');
+      frame.width=400; frame.height=300;
+      const c=frame.getContext('2d');
+      window.paint=(pink,green)=>{
+        c.fillStyle='white'; c.fillRect(0,0,400,300);
+        c.fillStyle='#ff268a'; if(pink)c.fillRect(pink,120,20,20);
+        c.fillStyle='#42db80'; c.fillRect(green,180,20,20);
+      };
+      window.fake=frame.captureStream(20);
+      navigator.mediaDevices.getUserMedia=async ()=>window.fake;
+      window.paint(40,225);
+    }""")
+    page.locator("#physical").click()
+    page.locator("#connect").click()
+    teach = page.locator("#teach")
+    for i in range(3):
+        page.evaluate(f"paint({40+55*i},{225+55*i})")
+        expect(teach).to_be_enabled()
+        teach.click()
+    expect(page.locator("#speed")).to_have_text("High")
+    page.evaluate("paint(95,335)")
+    expect(page.locator("#speed")).to_have_text("Low")
+    expect(page.locator("#direction")).to_have_text("Right")
+    page.evaluate("paint(95,225)")
+    expect(page.locator("#direction")).to_have_text("Left")
+    page.evaluate("paint(0,225)")
+    expect(page.locator("#running")).to_have_text("Paused")
+    page.evaluate("paint(95,335)")
+    expect(page.locator("#status")).to_contain_text("Goal met")
+    page.locator("#sim").click()
+    assert page.evaluate("fake.getTracks()[0].readyState") == "ended"
+    page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw Error('denied')}}")
+    page.locator("#physical").click()
+    page.locator("#connect").click()
+    expect(page.locator("#cameraHint")).to_contain_text("Camera unavailable")
+    print("Fan calibration, marker movement, obstruction, recovery, stop and denial passed")
 
 
 def test_trials(page):
@@ -122,6 +184,16 @@ if __name__ == "__main__":
         page.set_default_timeout(5000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        test_fan(page)
+        test_fan_camera(page)
+        mobile = browser.new_page(viewport={"width": 360, "height": 800}, has_touch=True)
+        mobile.set_default_timeout(5000)
+        mobile.on("pageerror", lambda e: errors.append(str(e)))
+        test_fan(mobile)
+        mobile.locator("#reset").tap()
+        mobile.locator("#cap").tap()
+        expect(mobile.locator("#speed")).to_have_text("Low")
+        mobile.close()
         page.goto(DEMO.as_uri())
         test_trials(page)
         test_frames(page)

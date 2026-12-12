@@ -2,125 +2,320 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <title>RealityEngine · Build a paper fan controller</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>RealityEngine | Panel lab</title>
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="tracking.js"></script>
-    <script defer src="app.js"></script>
+    <link rel="stylesheet" href="studio.css" />
+    <script src="studio.js" defer></script>
   </head>
   <body>
     <main>
       <header>
-        <b><i>◩</i> RealityEngine</b><small>Panel lab &nbsp; / &nbsp; 01</small>
+        <b><span>◩</span> RealityEngine</b
+        ><a href="https://github.com/Ryan1Dsouza/RealityEngine"
+          >Project notes ↗</a
+        >
       </header>
-      <h1>Same task. Two layouts.</h1>
-      <p>
-        Start a trial. Pick Cotton and slide left on A. Finish, switch to B and
-        repeat. What changed?
+      <h1>Should fan speed use a knob or a slider?</h1>
+      <p class="intro">
+        A product designer can try both on the same piece of cardboard. A phone
+        watches a bottle cap and a pen, then makes a virtual fan respond. No
+        wiring needed.
       </p>
-      <section>
-        <article>
-          <nav class="space">
-            <div class="row">
-              <button id="a" class="on">A · Dial left</button
-              ><button id="b">B · Dial right</button>
-            </div>
-            <button id="cam">Use camera</button>
-          </nav>
-          <canvas
-            id="panel"
-            width="720"
-            height="402"
-            aria-label="Interactive control panel. Select dial stops and slider ticks."
-          ></canvas>
-          <div id="signal" aria-live="polite">Checking both markers…</div>
-          <div class="keys" id="keys">
-            <button id="cycle">Turn dial</button
-            ><button id="spin">Move slider</button>
+      <nav>
+        <button id="sim" aria-pressed="true">Try on screen</button
+        ><button id="physical" aria-pressed="false">Use real objects</button>
+      </nav>
+      <div id="setup" hidden>
+        <h2>Make a paper control panel</h2>
+        <details>
+          <summary>See the phone setup</summary>
+          <img
+            src="setup.svg"
+            width="940"
+            height="334"
+            alt="Mount the phone above the cap and pen with its rear camera facing down."
+          />
+        </details>
+        <p>
+          Prop your phone above a plain sheet. Put a bright pink dot near the
+          edge of a large cap or paper disc. Wrap a bright green tab around a
+          pen. Keep both marks in frame and remove other pink or green objects.
+        </p>
+        <p>
+          Turn the cap in place and slide the pen sideways. You'll save three
+          positions for each. Use a wide arc and space the stops apart. Lift
+          your hands before saving each pair.
+        </p>
+        <button id="connect">Start camera</button>
+        <button id="teach" hidden>Save positions</button>
+        <p id="cameraHint" role="status">
+          The camera stays on this device. No video is saved.
+        </p>
+      </div>
+      <div id="question" role="status"></div>
+      <section class="bench">
+        <article class="desk">
+          <div class="title">
+            <small>01 &nbsp; / &nbsp; YOUR DESK</small
+            ><span id="source">Simulator</span>
           </div>
-          <div id="instruction"></div>
-          <p id="warning" role="alert"></p>
-          <div class="row">
-            <button id="cover">Hide dial</button
-            ><button id="reset">Reset controls</button
-            ><button id="teach">Use current settings as goal</button>
+          <div id="mock">
+            <svg
+              viewBox="0 0 520 294"
+              aria-label="A bottle cap viewed from above and a pen on cardboard. Tap the cap or slide the pen."
+              role="img"
+            >
+              <defs>
+                <pattern
+                  id="paper"
+                  width="16"
+                  height="16"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <circle cx="8" cy="8" r=".85" fill="#b09770" />
+                </pattern>
+              </defs>
+              <rect
+                x="5"
+                y="9"
+                width="510"
+                height="279"
+                rx="12"
+                fill="#b49264"
+              />
+              <rect
+                x="5"
+                y="5"
+                width="510"
+                height="279"
+                rx="12"
+                fill="#edd4ac"
+                stroke="#6b553a"
+                stroke-width="1.5"
+              />
+              <rect
+                x="6"
+                y="6"
+                width="508"
+                height="277"
+                rx="11"
+                fill="url(#paper)"
+              />
+              <path d="M260 26v237" stroke="#a98d63" stroke-dasharray="4 5" />
+              <g stroke="#5e4c35" stroke-width="3" fill="none">
+                <path d="M55 100l-10 -7m87 -38V42m76 58 11 -7" />
+                <path d="M317 68h144m-134 -9 -10 9 10 9m124 -18 10 9 -10 9" />
+              </g>
+              <circle cx="132" cy="152" r="70" fill="#b5986a" />
+              <g id="capArt">
+                <circle
+                  cx="132"
+                  cy="143"
+                  r="67"
+                  fill="#e15a2b"
+                  stroke="#692f1e"
+                  stroke-width="6"
+                />
+                <circle
+                  cx="132"
+                  cy="143"
+                  r="65"
+                  fill="none"
+                  stroke="#ffb385"
+                  stroke-width="6"
+                  stroke-dasharray="3 5"
+                />
+                <circle
+                  cx="132"
+                  cy="143"
+                  r="55"
+                  stroke="#9a361d"
+                  fill="#fa743b"
+                  stroke-width="2"
+                />
+                <circle
+                  cx="132"
+                  cy="104"
+                  r="13"
+                  fill="#ff268a"
+                  stroke="#fff"
+                  stroke-width="3"
+                />
+                <path
+                  d="M124 150h16m-8 -8v16"
+                  stroke="#b03d20"
+                  stroke-width="3"
+                />
+              </g>
+              <path
+                d="M307 147h166"
+                stroke="#84683c"
+                stroke-width="3"
+                stroke-dasharray="5 6"
+              />
+              <g id="penArt" stroke="#132d30" stroke-width="2">
+                <path d="M382 91h18v100l-9 20 -9 -20z" fill="#faf9e9" />
+                <rect
+                  x="380"
+                  y="84"
+                  width="22"
+                  height="47"
+                  rx="6"
+                  fill="#205653"
+                />
+                <path d="M384 89v30" stroke="#abc4bb" stroke-width="3" />
+                <rect
+                  x="377"
+                  y="137"
+                  width="28"
+                  height="24"
+                  rx="3"
+                  fill="#42db80"
+                />
+                <path d="M391 207v7" stroke-width="4" />
+              </g>
+              <g
+                text-anchor="middle"
+                font-size="20"
+                fill="#352b1f"
+                font-weight="bold"
+              >
+                <text x="132" y="252">Bottle cap</text>
+                <text x="390" y="252">Pen</text>
+              </g>
+              <rect
+                id="capTouch"
+                width="250"
+                height="278"
+                x="5"
+                y="5"
+                fill="transparent"
+              />
+              <rect
+                id="penTouch"
+                width="250"
+                height="278"
+                x="265"
+                y="5"
+                fill="transparent"
+              />
+            </svg>
           </div>
-          <details>
-            <summary>Try real objects</summary>
-            <p>
-              <a href="panels.pdf">Print the panels</a> at actual size. Match
-              the preview edges to the black frame.
-            </p>
-            <p>
-              Put a vivid pink dot near the rim of a large cardboard disc and a
-              bright green tab on a sliding card. Use a fixed rear camera
-              directly overhead. Match the dot and tab to the dotted guides. Use
-              a neutral background and diffuse light. For B, move both controls
-              to the opposite guides. These are fixed guides, not automatic
-              calibration.
-            </p>
-            <p>
-              Use HTTPS or localhost if your browser blocks camera access. No
-              video leaves this tab. Tracking uses colour thresholds, not hand
-              recognition. Other pink or green objects may cause errors. Never
-              use this to control real appliances.
-            </p>
-          </details>
+          <div id="feed" hidden>
+            <video muted playsinline></video
+            ><canvas width="400" height="300" hidden></canvas>
+          </div>
+          <div class="bindings">
+            <button id="cap">Turn cap</button
+            ><button id="pen">Slide pen</button>
+          </div>
+          <div class="bindings" id="roles">
+            <div id="capRole"></div>
+            <div id="penRole"></div>
+          </div>
         </article>
-        <article>
-          <small
-            >Task card &nbsp; / &nbsp; <span id="mode">Simulator</span></small
-          >
-          <h2>Set the cycle and speed</h2>
-          <div id="target"></div>
-          <p class="muted">
-            Either order is valid. Start from a different setting.
-          </p>
-          <small>Observed settings</small>
-          <div id="read"></div>
-          <div class="row">
-            <button id="start" disabled>Start trial</button
-            ><button id="cancel" hidden>Cancel</button><b id="clock">0.0 s</b>
+        <article class="product">
+          <div class="title">
+            <small>02 &nbsp; / &nbsp; VIRTUAL FAN</small
+            ><span id="running">Off</span>
           </div>
-          <p id="hint" role="status" class="muted">
-            Reach the goal, then finish the trial.
-          </p>
-          <small>Event log</small>
-          <div id="events" aria-live="polite">Ready for your first trial.</div>
+          <svg
+            viewBox="0 0 400 294"
+            role="img"
+            aria-label="Simulated fan. The blades spin and the head turns."
+          >
+            <ellipse cx="200" cy="267" rx="105" ry="11" fill="#0d2e2f" />
+            <path
+              d="M188 168h24l6 81h-36z"
+              fill="#a6c4bb"
+              stroke="#102e2c"
+              stroke-width="3"
+            />
+            <rect
+              x="121"
+              y="243"
+              width="158"
+              height="22"
+              rx="10"
+              fill="#d8e6d9"
+              stroke="#102e2c"
+              stroke-width="3"
+            />
+            <circle id="led" cx="184" cy="254" r="4" fill="#83978c" />
+            <path d="M196 254h19" stroke="#334c48" stroke-width="4" />
+            <g id="head">
+              <circle
+                cx="200"
+                cy="121"
+                r="104"
+                fill="#122e2e"
+                stroke="#97b8ab"
+                stroke-width="9"
+              />
+              <g id="rotor" fill="#f7f2df">
+                <path
+                  id="blade"
+                  d="M196 121Q145 68 202 37Q254 30 242 64Q236 95 204 124Z"
+                />
+                <use href="#blade" transform="rotate(90 200 121)" />
+                <use href="#blade" transform="rotate(180 200 121)" />
+                <use href="#blade" transform="rotate(270 200 121)" />
+              </g>
+              <g stroke="#698e81" fill="none" stroke-width="2">
+                <circle cx="200" cy="121" r="92" />
+                <circle cx="200" cy="121" r="73" />
+                <circle cx="200" cy="121" r="52" />
+                <path
+                  d="M200 22v198M101 121h198M130 51l140 140M130 191 270 51"
+                />
+              </g>
+              <circle
+                cx="200"
+                cy="121"
+                r="24"
+                fill="#ef693a"
+                stroke="#b54622"
+                stroke-width="3"
+              />
+            </g>
+          </svg>
+          <div class="bindings readings">
+            <div><small>SPEED</small><strong id="speed"></strong></div>
+            <div><small>DIRECTION</small><strong id="direction"></strong></div>
+          </div>
         </article>
       </section>
-      <article id="history">
-        <div class="row space">
-          <h2>Trial history</h2>
-          <div class="row">
-            <button id="save">Export CSV</button
-            ><button id="clear">Clear</button>
-          </div>
+      <div class="task">
+        <div>
+          <small>DESIGN TEST</small>
+          <h2>Get a slow breeze to the right.</h2>
+          <p id="status" role="status"></p>
         </div>
-        <p id="summary">
-          Completed trials stay in this tab until you reload or clear them.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Layout</th>
-              <th>Input</th>
-              <th>Goal</th>
-              <th>Time</th>
-              <th>Changes</th>
-              <th>Gaps</th>
-              <th>Result</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <p class="muted">
-          A gap means tracking was uncertain. Time includes gaps. Changes during
-          gaps are unknown. The median includes only matched trials from the
-          same starting settings, goal and input.
-        </p>
-      </article>
+        <div class="controls">
+          <button id="swap">Swap functions</button
+          ><button id="reset">Reset</button>
+        </div>
+      </div>
+      <p class="help" id="help"></p>
+      <footer>
+        <div>
+          <h2>How does the phone replace the wiring?</h2>
+          <p>
+            Choose Use real objects. Show the phone three positions for each
+            coloured mark. Its camera tracks the marks and its processor turns
+            their positions into speed and direction. Only the fan on screen
+            changes.
+          </p>
+        </div>
+        <div>
+          <h2>How would a designer measure this?</h2>
+          <p>
+            Time a task across two layouts and check for mistakes. The second
+            experiment uses a washing machine panel.
+          </p>
+          <a href="washer.html">Open the layout test →</a>
+        </div>
+      </footer>
     </main>
-    <video id="video" muted playsinline hidden></video>
   </body>
 </html>

@@ -1,35 +1,39 @@
 # RealityEngine
 
-**Smartphone-Powered Physical Design, Prototyping and Simulation**
+**Test how people use a product before you build the electronics.**
 
-iQOO Builders Cup · Open Innovation
+Imagine you’re designing a desk fan. Should people turn a knob or push a slider to switch it on? With RealityEngine, you can try both designs using the same piece of cardboard, a bottle cap, a pen and a phone.
 
-A designer moves the spin slider on a washing machine panel. Yesterday, sliding left meant **Low**. Today it means **High**. Would someone using the new layout notice?
+[**Try the fan demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) · iQOO Builders Cup · Open Innovation
 
-![Two cardboard panels. The same slider position selects Low on A and High on B.](demo/panels.svg)
+![Phone above cardboard. The camera tracks a cap and pen to change the speed and direction of a simulated fan.](demo/setup.svg)
 
-### The idea
+### Try it in 30 seconds
 
-Build a control panel from cardboard, a paper dial and a sliding tab. Mount an Android phone above it. As you move the pieces, the phone updates a digital version of the panel.
+1. Give someone the demo without showing them the diagram. Ask them to start the fan. The demo explains what their first choice did.
+2. Set the fan to **Low** and aim it **Right**.
+3. Choose **Swap functions**. The two objects trade jobs. Try the same task again.
 
-Show it a task once, like **Cotton + Low**. Move the controls, confirm the new labels and try the same task again. The phone checks which settings you chose. If a hand blocks its view, it asks for another look.
+If several people reach for the slider first and the fan stays off, you’ve found a reason to rethink the design. You can try the change immediately, before ordering parts or wiring a second prototype.
 
-An appliance design team could use this to compare layouts before wiring a prototype. The question we want to answer is whether reviewing these trials takes less time than watching video and marking a checklist.
+### Where the phone comes in
 
-### Try it in one minute
+The [on-screen example](demo/fan.png) lets you try the idea with taps. Choose **Use real objects** on a phone to try a physical prototype.
 
-[**Open the live demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) in Chrome. No install or sign-in. To try it offline, download the repository as a ZIP, unzip it and open `demo/index.html`.
+1. Prop the phone above a sheet of cardboard. Put a bright pink dot near the edge of a large cap or paper disc. Wrap a bright green tab around a pen.
+2. Start the camera. Turn the cap in place and slide the pen. Save the left, middle and right positions of both marks when prompted.
+3. Move either object. The phone’s camera sees the marks. Its processor works out which position each one is in and updates the virtual fan. Cover a mark and the simulation pauses.
 
-1. On **A**, start a trial. Select **Cotton**, move the slider left and finish.
-2. On **B**, repeat the same movements. The goal stays the same. Look at the spin setting.
-3. Click **Reset controls**, start a new trial and select **Cotton** with the slider on the right. Compare the three results in the trial history.
+The phone does the sensing and runs the simulation locally. No video is uploaded or saved. The fan is simulated, so this tests **how people use the controls**. It can’t tell you how much air a motor would move.
 
-For a physical test, [print both panels](demo/panels.pdf) and open **Try real objects** in the demo.
+### How would a team compare designs?
 
-### What works today
+[Try the washing machine test](https://ryan1dsouza.github.io/RealityEngine/demo/washer.html) to see how a changed layout can cause a mistake. Set **Cotton + Low** on both panels. Compare time, final settings and gaps in tracking, then export the results. [Printable panels](demo/panels.pdf)
 
-The browser experiment supports two fixed layouts, saving a target, tracking coloured markers, timing attempts and exporting results. The simulator works without a camera. Hiding the dial in a trial marks it for review. Camera mode processes frames locally. It flags lost readings lasting over 450 ms. Brief movements can go unnoticed.
+### What’s built
 
-The Android build will use the phone’s camera and on-device text recognition to read the labels. It will let designers register a new layout, demonstrate a sequence and see the first step that differs. These features still need to be built and tested on a phone.
+This browser prototype uses two coloured marks and preset examples. It has automated tests with simulated camera input. Real phone performance still needs testing.
 
-[Build and test plan](PLAN.md) · [Run the browser checks](tests/README.md)
+The planned Android app will let a designer arrange a new panel, confirm labels read by on-device AI and demonstrate a task to reuse across revisions. Automatic recognition of arbitrary objects and layouts is future work.
+
+[Android build plan](PLAN.md) · [Run the tests](tests/README.md)
