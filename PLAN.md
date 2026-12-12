@@ -1,32 +1,27 @@
-# What the phone does
+# How the phone turns movement into input
 
-A phone provides the camera, processing and display. The object supplies the movement. The user decides what that movement means.
+1. The browser requests a rear camera when available. It crops each frame to the area shown on screen.
+2. A tap selects a small image patch. The tracker expands the patch if its colours are too uniform.
+3. The phone compares the patch with nearby pixels in the next frame. A weak match triggers a wider search. An uncertain match pauses the control. Tap again to select a new detail.
+4. The selected point drives a pen stroke, a five-level slider or a position in a local video. Switching controls keeps the same selection.
 
-## In the browser today
+The slider can play a short tone through the speaker. It also requests vibration when the level changes on devices that support it. The camera never needs microphone access.
 
-1. Tap a detail on the camera image. The tracker samples a small square around the tap and widens it if the area looks uniform.
-2. Look for the same pattern nearby in the next frame. If the match is weak, search the full image. Hold the last position when no match passes the threshold.
-3. Turn that position into a point on a sample room plan, a pen stroke or a time in a local video. Switching actions keeps the selected patch.
+## What the timing means
 
-The preview uses pointer coordinates in place of camera readings. Both inputs drive the same actions. The room checks the chair footprint against furniture and the arc of the door. It uses the dimensions of the illustration.
+The timer starts when someone taps **Test slider**. It ends when the selected point stays on the target for half a second. Losing tracking cancels the attempt. The page compares completed attempts from the same starting level in the current session. Times include the hold. The person running the test chooses which objects to compare.
 
-The tracker uses image matching. It does not identify the object by name. A similar patch can fool it. Translation is the main supported motion. Rotation, changing scale and a moving phone remain limitations.
+This is an informal prototype. A fairer study would vary which object goes first, repeat each task several times and count failed attempts.
 
-## Android prototype plan
+## Where it can fail
 
-- Use CameraX for the live feed. Compare the browser baseline with an on-device segmentation model that can outline the tapped object and separate it from a hand or busy background.
-- Track multiple objects and let a designer assign each a job. Record a task by its intended result so it can be tested again after swapping objects.
-- Keep the processing local and test in airplane mode. Measure response time, missed movements, incorrect matches and battery use.
+The tracker follows appearance. It cannot identify an object by name or separate the motion of the phone from the motion of the object. Similar patterns can fool it. Reflections, rotation and hands covering the selection can cause it to lose the target.
 
-## How to test the idea
+## Android plan
 
-Try a key, a mug, a patterned notebook, a plain box and a computer mouse on two desks. Repeat a marked path in different lighting. Record time to first selection, position error, how often tracking jumps and how many times a person has to tap again. Include failures.
-
-Ask a designer to compare two physical ways of finding the same frame in a video. Measure setup time, time to reach the frame and distance from the intended frame. Compare those results with dragging the timeline by touch. Any time or cost savings are still hypotheses.
-
-## Earlier experiments
-
-The fan and washer pages use coloured markers to compare two fixed control designs. Those experiments are separate from the tap-to-track studio.
+- Compare the current tracker with an on-device segmentation model that can outline the object under a tap. Measure loss of tracking and wrong matches on everyday objects in different lighting.
+- Test whether phone motion sensors can help distinguish camera movement from an intentional slide.
+- Let a designer map several objects to different controls and save a task to repeat across layouts.
 
 ## Related work
 

@@ -2,423 +2,192 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>RealityEngine · Object studio</title>
-    <link rel="stylesheet" href="desk.css" />
-    <script defer src="match.js"></script>
-    <script defer src="desk.js"></script>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f7f8f4" />
+    <title>RealityEngine · Control with real objects</title>
+    <meta
+      name="description"
+      content="Open your phone camera, tap an object and move it to draw, test a slider or control a video."
+    />
+    <link rel="stylesheet" href="desk.css?v=3" />
+    <script src="match.js" defer></script>
+    <script src="desk.js?v=3" defer></script>
+    <script src="controls.js?v=3" defer></script>
   </head>
   <body>
+    <svg aria-hidden="true" width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="logo" viewBox="0 0 32 32">
+          <path d="M2 11V3h8M22 3h8v8M30 21v8h-8M10 29H2v-8" />
+          <circle cx="16" cy="16" r="5" fill="#ee693e" stroke="none" />
+        </symbol>
+        <symbol id="camera" viewBox="0 0 24 24">
+          <path
+            d="M3 6.5h4L9 3h6l2 3.5h4a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 19V8A1.5 1.5 0 0 1 3 6.5Z"
+          />
+          <circle cx="12" cy="13" r="4" />
+        </symbol>
+        <symbol id="pencil" viewBox="0 0 24 24">
+          <path d="m16 3 5 5-13 13H3v-5zM13 6l5 5M3 16l5 5" />
+        </symbol>
+        <symbol id="slider" viewBox="0 0 24 24">
+          <path d="M2 7h9m6 0h5M2 17h4m6 0h10" />
+          <circle cx="14" cy="7" r="3" />
+          <circle cx="9" cy="17" r="3" />
+        </symbol>
+        <symbol id="film" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="16" rx="3" />
+          <path d="m10 8 6 4-6 4Z" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <b
+        ><svg aria-hidden="true"><use href="#logo" /></svg>RealityEngine</b
+      ><a href="https://github.com/Ryan1Dsouza/RealityEngine">How it works ↗</a
+      ><button id="stop" hidden>Stop camera</button>
+    </header>
     <main>
-      <header>
-        <b><span>◩</span> RealityEngine</b
-        ><a href="https://github.com/Ryan1Dsouza/RealityEngine"
-          >Project notes ↗</a
-        >
-      </header>
-      <h1>Turn a desk object into a control.</h1>
-      <p id="intro">
-        Point your phone at a mug, tap it on screen and slide it across your
-        desk. The chair moves with it. Try a key or a mouse, too.
-      </p>
-      <div class="bar">
-        <button id="start">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 20"
-            width="20"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path d="M2 5h5l2-3h6l2 3h5v13H2Z" />
-            <circle cx="12" cy="11" r="4" />
-          </svg>
-          <span>Use my camera</span></button
-        ><span id="state" role="status">Or drag an object in the preview.</span>
-      </div>
-      <nav aria-label="Choose an action">
-        <b>Use it to</b
-        ><button id="move" aria-pressed="true">Move a chair</button
-        ><button id="draw" aria-pressed="false">Draw</button
-        ><button id="scrub" aria-pressed="false">Scrub video</button>
-      </nav>
-      <section>
-        <article>
-          <div class="caption">
-            <b id="source">Desk preview</b><span id="which">Mug</span>
-          </div>
-          <div id="input" class="surface">
-            <svg
-              id="desk"
-              viewBox="0 0 480 360"
-              aria-label="Sample desk. Drag the mug, mouse or pencil."
-              role="img"
-            >
-              <defs>
-                <pattern
-                  id="grain"
-                  patternUnits="userSpaceOnUse"
-                  width="146"
-                  height="63"
-                >
-                  <path
-                    d="M8 5h46m10 0h76M0 38h48m9 0h45m14 0h30M19 51h28M92 19h44"
-                    stroke="#bf8f61"
-                    opacity=".28"
-                    fill="none"
-                  />
-                </pattern>
-                <pattern
-                  id="grid"
-                  patternUnits="userSpaceOnUse"
-                  width="14"
-                  height="14"
-                >
-                  <path d="M0 0h14v14" stroke="#c8cec9" fill="none" />
-                </pattern>
-              </defs>
-              <rect width="480" height="360" fill="#e7bd8b" />
-              <rect width="480" height="360" fill="url(#grain)" />
-              <g transform="rotate(-13 65 65)">
-                <rect
-                  x="-49"
-                  y="-65"
-                  rx="8"
-                  width="176"
-                  height="185"
-                  fill="#99653a"
-                  opacity=".3"
-                />
-                <rect
-                  x="-55"
-                  y="-78"
-                  rx="9"
-                  width="176"
-                  height="191"
-                  fill="#22504a"
-                />
-                <rect
-                  x="-50"
-                  y="-82"
-                  rx="7"
-                  width="167"
-                  height="187"
-                  fill="#fffdf0"
-                />
-                <rect
-                  x="-50"
-                  y="-82"
-                  width="167"
-                  height="187"
-                  fill="url(#grid)"
-                />
-                <path
-                  d="M12 10h60v41H12zM72 25h17v46H45v-20M12 63h20m-20 7h14"
-                  stroke="#718585"
-                  stroke-width="2"
-                  fill="none"
-                />
-              </g>
-              <g data-item="Mouse" transform="translate(373 93)">
-                <g transform="rotate(13)">
-                  <rect
-                    x="-30"
-                    y="-45"
-                    width="68"
-                    height="109"
-                    rx="34"
-                    fill="#684630"
-                    opacity=".3"
-                  />
-                  <rect
-                    x="-34"
-                    y="-54"
-                    width="68"
-                    height="109"
-                    rx="34"
-                    fill="#d1cdbf"
-                    stroke="#6b6053"
-                    stroke-width="2"
-                  />
-                  <rect
-                    x="-34"
-                    y="-54"
-                    width="68"
-                    height="104"
-                    rx="34"
-                    fill="#fffdf5"
-                  />
-                  <path d="M0-54v39m-34 4h68" stroke="#9f9e90" fill="none" />
-                  <rect
-                    x="-4"
-                    y="-36"
-                    width="8"
-                    height="20"
-                    rx="4"
-                    fill="#3d5350"
-                  />
-                </g>
-              </g>
-              <g data-item="Pencil" transform="translate(160 288)">
-                <g transform="rotate(-17)">
-                  <path
-                    d="M-86-8h172v16H-86z"
-                    transform="translate(3 6)"
-                    opacity=".3"
-                    fill="#6d432a"
-                  />
-                  <path
-                    d="M-84-9h150l24 9-24 9H-84Z"
-                    fill="#fdf2d1"
-                    stroke="#443731"
-                    stroke-width="2"
-                  />
-                  <path d="M-70-9h136V9H-70Z" fill="#df4e26" />
-                  <path d="M-70-4h136" stroke="#f88b54" stroke-width="5" />
-                  <path d="M81-4l11 4-11 4Z" fill="#27241f" />
-                  <rect x="-85" y="-9" width="15" height="18" fill="#ef9e91" />
-                  <path d="M-70-9V9" stroke="#4d5e5c" stroke-width="11" />
-                </g>
-              </g>
-              <g data-item="Mug" transform="translate(204 162)">
-                <ellipse
-                  cx="7"
-                  cy="9"
-                  rx="56"
-                  ry="56"
-                  fill="#80583b"
-                  opacity=".32"
-                />
-                <rect
-                  x="43"
-                  y="-11"
-                  width="38"
-                  height="26"
-                  rx="10"
-                  stroke="#153d39"
-                  stroke-width="11"
-                  fill="none"
-                />
-                <circle
-                  r="55"
-                  fill="#29635d"
-                  stroke="#173f3b"
-                  stroke-width="3"
-                />
-                <circle r="47" fill="#fff3d5" />
-                <circle r="43" fill="#633c2a" />
-                <circle r="39" fill="#452a20" />
-                <path
-                  d="M-32 0a32 32 0 0 1 32-32"
-                  stroke="#a27550"
-                  stroke-width="4"
-                  fill="none"
-                  stroke-linecap="round"
-                />
-                <circle cx="19" cy="27" r="3" fill="#bf8f60" />
-                <circle cx="25" cy="21" r="2" fill="#bf8f60" />
-              </g>
-            </svg>
-            <video id="feed" autoplay muted playsinline hidden></video>
-            <div id="target" aria-hidden="true"></div>
-          </div>
-          <p id="tip">Drag the mug, pencil or mouse. Arrow keys also work.</p>
-        </article>
-        <article>
-          <div class="caption">
-            <b id="output">Room layout</b><span id="value"></span>
-          </div>
-          <div class="surface" id="result">
-            <svg
-              id="room"
-              viewBox="0 0 480 360"
-              role="img"
-              aria-label="Room plan with a movable orange chair"
-            >
-              <defs>
-                <pattern
-                  id="tile"
-                  width="40"
-                  height="40"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <path
-                    d="M0 40V0H40"
-                    fill="none"
-                    stroke="#cdcbbf"
-                    stroke-width="1.4"
-                  />
-                </pattern>
-              </defs>
-              <rect width="480" height="360" fill="#f6f3e8" />
-              <rect width="480" height="360" fill="url(#tile)" />
-              <path
-                d="M130 350H10V10h460v340H221"
-                stroke="#254843"
-                stroke-width="14"
-                fill="none"
-              />
-              <path
-                d="M130 350v-90a90 90 0 0 1 90 90"
-                fill="none"
-                stroke="#58837b"
-                stroke-width="2"
-              />
-              <path d="M114 10h248" stroke="#bee0d9" stroke-width="11" />
-              <path d="M114 10h248" stroke="#335652" />
-
-              <rect
-                x="92"
-                y="94"
-                width="278"
-                height="150"
-                rx="3"
-                fill="#cde0d6"
-              />
-              <rect
-                x="100"
-                y="102"
-                width="262"
-                height="134"
-                rx="2"
-                fill="none"
-                stroke="#99b9ae"
-                stroke-width="2"
-              />
-              <g stroke="#4c5244" stroke-width="2">
-                <rect
-                  x="119"
-                  y="29"
-                  width="225"
-                  height="67"
-                  rx="5"
-                  fill="#edc99a"
-                />
-                <rect
-                  x="204"
-                  y="39"
-                  width="57"
-                  height="43"
-                  rx="4"
-                  fill="#f8f6ec"
-                />
-                <path d="M216 55h33m-33 8h19" stroke="#97a49c" />
-                <rect
-                  x="373"
-                  y="124"
-                  width="80"
-                  height="176"
-                  rx="13"
-                  fill="#80a69d"
-                />
-                <rect
-                  x="375"
-                  y="139"
-                  width="57"
-                  height="73"
-                  rx="9"
-                  fill="#a1c1b8"
-                />
-                <rect
-                  x="375"
-                  y="212"
-                  width="57"
-                  height="73"
-                  rx="9"
-                  fill="#a1c1b8"
-                />
-                <rect
-                  x="386"
-                  y="153"
-                  width="30"
-                  height="30"
-                  transform="rotate(-14 401 168)"
-                  rx="4"
-                  fill="#fcf6de"
-                />
-                <circle cx="300" cy="185" r="38" fill="#f3d4ae" />
-                <circle cx="300" cy="185" r="34" fill="none" stroke="#cb9a63" />
-                <circle cx="60" cy="62" r="24" fill="#df9066" />
-              </g>
-              <g
-                fill="#578565"
-                stroke="#254e44"
-                stroke-width="1.5"
-                transform="translate(60 62)"
-              >
-                <path id="leaf" d="M0 0Q-26-6-6-37Q14-20 0 0" />
-                <use href="#leaf" transform="rotate(72)" />
-                <use href="#leaf" transform="rotate(144)" />
-                <use href="#leaf" transform="rotate(216)" />
-                <use href="#leaf" transform="rotate(288)" />
-              </g>
-              <g id="chair" stroke="#732e19" stroke-width="2.5">
-                <rect
-                  x="-28"
-                  y="-24"
-                  rx="10"
-                  width="56"
-                  height="52"
-                  fill="#ee683a"
-                />
-                <rect
-                  x="-21"
-                  y="-19"
-                  rx="7"
-                  width="42"
-                  height="36"
-                  fill="#ff9a68"
-                />
-                <rect
-                  x="-27"
-                  y="14"
-                  width="54"
-                  height="14"
-                  rx="6"
-                  fill="#df5726"
-                />
-              </g>
-            </svg>
-            <canvas id="paper" width="960" height="720" hidden></canvas>
-            <div id="movie" hidden>
-              <video id="clip" playsinline muted></video
-              ><label id="load"
-                >Choose a video from this device<input
-                  type="file"
-                  id="file"
-                  accept="video/*" /></label
-              ><progress max="1" value="0"></progress>
-            </div>
-          </div>
-          <p id="instruction"></p>
-        </article>
-      </section>
-
-      <div class="options" id="drawTools" hidden>
-        <button id="ink" aria-pressed="true">Lift pen</button
-        ><button id="erase">Clear</button><button id="save">Save PNG</button>
-      </div>
-      <div class="options" id="clipTools" hidden>
-        <button id="change">Change video</button
-        ><button id="remove">Remove</button>
-      </div>
-      <footer>
-        <details>
-          <summary>Tips for tracking</summary>
-          <p>
-            Keep the phone steady. Tap a distinct detail like a logo, a seam or
-            a handle. Slide the object without covering that spot. Tap again to
-            pick something else. The camera and any video you choose stay on
-            your device.
+      <section id="welcome">
+        <div class="lead">
+          <h1>Turn a nearby object into a digital control.</h1>
+          <p class="intro">
+            Aim your phone camera at a key, a pen or another object. Tap it on
+            screen, then slide it across your desk to draw.
           </p>
-        </details>
-        <div>
-          <a href="fan.html">Fan test</a> ·
-          <a href="washer.html">Washer test</a>
+          <button id="start">
+            <svg aria-hidden="true"><use href="#camera" /></svg
+            ><span>Open camera</span>
+          </button>
+          <p id="notice" role="status">Video stays on your device.</p>
         </div>
-      </footer>
+        <aside>
+          <img
+            src="phone.png"
+            alt="QR code for opening RealityEngine on a phone"
+            width="180"
+            height="180"
+          />
+          <h2>Try it on your phone</h2>
+          <p>Scan to open this page.</p>
+        </aside>
+        <ol>
+          <li>
+            <span>1</span>
+            <div>
+              <h2>Point your camera</h2>
+              <p>Keep your phone steady over an object you can slide.</p>
+            </div>
+          </li>
+          <li>
+            <span>2</span>
+            <div>
+              <h2>Tap the object on screen</h2>
+              <p>Pick a clear detail like a logo or the tip of a pen.</p>
+            </div>
+          </li>
+          <li>
+            <span>3</span>
+            <div>
+              <h2>Move the real object</h2>
+              <p>
+                Watch a line follow it on screen. You can also control a slider
+                or a video.
+              </p>
+            </div>
+          </li>
+        </ol>
+        <p class="purpose">
+          <b>Why try this?</b> Test a physical control before you wire it. Try a
+          key and an eraser as sliders. Which one helps you reach the target
+          faster?
+        </p>
+      </section>
+      <section id="live" hidden>
+        <div class="guide">
+          <span id="which"></span>
+          <p id="state" role="status"></p>
+        </div>
+        <div class="bench">
+          <div id="input">
+            <video id="feed" autoplay muted playsinline></video>
+            <canvas
+              id="paper"
+              width="960"
+              height="720"
+              aria-label="Drawing over live camera"
+            ></canvas>
+            <div id="target" aria-hidden="true" hidden></div>
+          </div>
+          <div class="controls">
+            <h2>Choose a control</h2>
+            <nav aria-label="Object action">
+              <button id="draw" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#pencil" /></svg>Draw
+              </button>
+              <button id="level" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#slider" /></svg>Slider
+              </button>
+              <button id="scrub" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#film" /></svg>Video
+              </button>
+            </nav>
+            <div id="drawing">
+              <p>
+                Tap Lift pen to pause drawing while you move the object. Save
+                PNG exports just your lines.
+              </p>
+              <div class="tools">
+                <button id="ink">Lift pen</button
+                ><button id="erase">Clear</button
+                ><button id="save">Save PNG</button>
+              </div>
+            </div>
+            <div id="levels" hidden>
+              <p>
+                Try two objects from the same starting level. Tap Test slider to
+                time each attempt.
+              </p>
+              <div id="stops" aria-label="Slider level"></div>
+              <div class="tools">
+                <button id="trial">Test slider</button
+                ><button id="sound" aria-pressed="false">Sound off</button>
+              </div>
+              <p id="outcome" role="status"></p>
+            </div>
+            <div id="movie" hidden>
+              <p>
+                Pick a local video. Slide left to rewind or right to skip ahead.
+              </p>
+              <video id="clip" playsinline muted hidden></video>
+              <div id="time" hidden>
+                <progress max="1" value="0"></progress><span id="value"></span>
+              </div>
+              <div class="tools">
+                <button id="load">Choose video</button
+                ><input type="file" id="file" accept="video/*" hidden /><button
+                  id="remove"
+                  hidden
+                >
+                  Remove
+                </button>
+              </div>
+              <p id="problem" role="status"></p>
+            </div>
+            <details>
+              <summary>Tracking tips</summary>
+              <p>
+                Keep the tapped detail visible. Slide slowly without rotating
+                it. If tracking slips, tap the object again. For plain objects,
+                try a corner against a contrasting surface.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
     </main>
   </body>
 </html>

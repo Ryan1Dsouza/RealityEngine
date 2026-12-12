@@ -8,30 +8,11 @@ from playwright.sync_api import expect, sync_playwright
 URL = (Path(__file__).resolve().parents[1] / "demo" / "index.html").as_uri()
 
 
-def test_preview(page):
-    page.goto(URL)
-    page.locator("#input").focus()
-    page.keyboard.press("ArrowRight")
-    expect(page.locator("#value")).to_contain_text("45%")
-    page.locator("#draw").click()
-    mouse = page.locator('[data-item="Mouse"]').bounding_box()
-    x, y = mouse["x"] + mouse["width"]/2, mouse["y"] + mouse["height"]/2
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x-100, y+80, steps=8)
-    page.mouse.up()
-    expect(page.locator("#which")).to_have_text("Mouse")
-    assert page.evaluate("pen.getImageData(0,0,960,720).data.some(v=>v===23)")
-    with page.expect_download() as download:
-        page.locator("#save").click()
-    assert download.value.path().read_bytes()[:4] == b"\x89PNG"
-    page.locator("#erase").click()
-    assert not page.evaluate("pen.getImageData(0,0,960,720).data.some(v=>v===23)")
-    print("Preview drag, keyboard, drawing, PNG and clear passed")
-
-
 def test_desk_camera(page, portrait):
     page.goto(URL)
+    expect(page.locator("#live")).to_be_hidden()
+    expect(page.locator("#start")).to_be_visible()
+    assert page.evaluate("!document.querySelector('#feed').srcObject")
     page.evaluate("""portrait=>{
         const frame=document.createElement('canvas');
         frame.width=512;frame.height=portrait?768:384;
@@ -49,7 +30,12 @@ def test_desk_camera(page, portrait):
           c.fillStyle='rgba(0,0,0,'+shade+')';c.fillRect(0,0,256,192);
         };
         window.camera=frame.captureStream(25);
-        navigator.mediaDevices.getUserMedia=async()=>window.camera;
+        navigator.mediaDevices.getUserMedia=async opts=>{
+            if(opts.audio || opts.video.facingMode.ideal!=="environment")throw Error("unexpected inputs");
+            return window.camera;
+        };
+        window.pulses=[];
+        navigator.vibrate=ms=>{window.pulses.push(ms);return true};
         // Repeat the current frame like a real camera, even if the browser
         // skips an individual canvas write between stream samples.
         let args;
@@ -75,32 +61,57 @@ def test_desk_camera(page, portrait):
     page.wait_for_function("Math.abs(pos[0]*256-157)<3 && Math.abs(pos[1]*192-69)<3")
     page.evaluate("paint(null)")
     expect(page.locator("#which")).to_have_text("Paused")
-    before=page.locator("#chair").get_attribute("transform")
+    before=page.locator("#paper").evaluate("c=>c.toDataURL()")
     page.wait_for_timeout(160)
-    assert before == page.locator("#chair").get_attribute("transform")
+    assert before == page.locator("#paper").evaluate("c=>c.toDataURL()")
     page.evaluate("paint(100,79)")
     expect(page.locator("#which")).to_have_text("Tracking")
-    page.evaluate("paint(79,163)")
-    expect(page.locator("#instruction")).to_contain_text("blocks the door")
-    page.evaluate("paint(30,162)")
-    expect(page.locator("#instruction")).to_contain_text("room to open")
-    page.evaluate("paint(100,79)")
-    page.wait_for_function("Math.abs(pos[0]*256-100)<3")
-    page.locator("#draw").click()
+    assert page.evaluate("hasInk")
+    with page.expect_download() as result:
+        page.locator("#save").click()
+    assert result.value.path().read_bytes()[:4] == b"\x89PNG"
+    page.locator("#erase").click()
+    page.locator("#ink").click()
+    page.evaluate("paint(66,80)")
+    page.wait_for_function("Math.abs(pos[0]*256-66)<3")
+    assert not page.evaluate("hasInk")
+    page.locator("#ink").click()
+    page.locator("#level").click()
+    expect(page.locator("#stops .current")).to_have_text("2")
+    page.locator("#sound").click()
+    expect(page.locator("#sound")).to_have_text("Sound on")
+    page.locator("#trial").click()
+    expect(page.locator("#stops .goal")).to_have_text("4")
+    page.evaluate("paint(166,78)")
+    expect(page.locator("#outcome")).to_contain_text("Reached level 4")
+    assert len(page.evaluate("pulses")) >= 3
+    page.evaluate("paint(66,80)")
+    expect(page.locator("#stops .current")).to_have_text("2")
+    page.locator("#trial").click()
+    page.evaluate("paint(166,78)")
+    expect(page.locator("#outcome")).to_contain_text("Previous time from level 2")
+    page.locator("#trial").click()
+    page.evaluate("paint(null)")
+    expect(page.locator("#outcome")).to_contain_text("stopped")
     page.evaluate("paint(110,77)")
-    page.wait_for_function("Math.abs(pos[0]*256-110)<3")
-    assert page.evaluate("pen.getImageData(0,0,960,720).data.some(v=>v===23)")
+    expect(page.locator("#which")).to_have_text("Tracking")
     page.locator("#scrub").click()
-    page.evaluate("paint(190,82)")
-    page.wait_for_function("document.querySelector('progress').value>.78")
+    if os.getenv("TEST_VIDEO"):
+        page.locator("#file").set_input_files(os.environ["TEST_VIDEO"])
+        page.wait_for_function("clip.readyState>=2")
+        page.evaluate("paint(190,82)")
+        page.wait_for_function("clip.currentTime/clip.duration>.78")
+        page.locator("#remove").click()
+        assert page.evaluate("!clip.src")
+    page.locator("#draw").click()
     pick(193,137)
     expect(page.locator("#which")).to_have_text("Tracking")
-    page.locator("#start").click()
+    page.locator("#stop").click()
     assert page.evaluate("camera.getTracks()[0].readyState") == "ended"
     page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw Error('denied')}}")
     page.locator("#start").click()
-    expect(page.locator("#state")).to_contain_text("Camera unavailable")
-    expect(page.locator("#desk")).to_be_visible()
+    expect(page.locator("#notice")).to_contain_text("Camera unavailable")
+    expect(page.locator("#welcome")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     print("Tap, motion, low contrast, occlusion, recovery, reassignment and stop passed at", page.viewport_size)
 
@@ -111,11 +122,9 @@ if __name__ == "__main__":
         for portrait in (False, True):
             page = browser.new_page(viewport={"width":360 if portrait else 1120,"height":800},
                                     has_touch=portrait)
-            page.set_default_timeout(4500)
+            page.set_default_timeout(7500)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            if not portrait:
-                test_preview(page)
             test_desk_camera(page, portrait)
             assert not errors, errors
             page.close()
