@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.task binary
+*.jar binary
+*.png binary
+gradlew.bat text eol=crlf

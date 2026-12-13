@@ -1,0 +1,439 @@
+[
+  {
+    "id": "ideal",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "lit",
+      "mA": 9.090909
+    }
+  },
+  {
+    "id": "swapped_resistor",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C5",
+      "C2"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "lit",
+      "mA": 9.090909
+    }
+  },
+  {
+    "id": "one_kilohm",
+    "power": true,
+    "ohms": 1000,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "lit",
+      "mA": 3
+    }
+  },
+  {
+    "id": "different_bank_and_rows",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "H3",
+      "H6"
+    ],
+    "led": [
+      "F6",
+      "F7"
+    ],
+    "wires": [
+      [
+        "+",
+        "J3"
+      ],
+      [
+        "J7",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "lit",
+      "mA": 9.090909
+    }
+  },
+  {
+    "id": "power_off",
+    "power": false,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "off",
+      "mA": 0
+    }
+  },
+  {
+    "id": "wrong_row",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E7",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "open",
+      "mA": 0
+    }
+  },
+  {
+    "id": "across_gap",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "F6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "open",
+      "mA": 0
+    }
+  },
+  {
+    "id": "missing_jumper",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ]
+    ],
+    "expected": {
+      "status": "open",
+      "mA": 0
+    }
+  },
+  {
+    "id": "reversed_led",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A6",
+      "A5"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "reversed",
+      "mA": 0
+    }
+  },
+  {
+    "id": "direct_led",
+    "power": true,
+    "ohms": 330,
+    "resistor": null,
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "B5"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "unlimited_led",
+      "mA": null
+    }
+  },
+  {
+    "id": "bypassed_resistor",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ],
+      [
+        "D2",
+        "D5"
+      ]
+    ],
+    "expected": {
+      "status": "unlimited_led",
+      "mA": null
+    }
+  },
+  {
+    "id": "supply_short",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E2",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "source_short",
+      "mA": null
+    }
+  },
+  {
+    "id": "duplicate_hole",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "C2"
+      ],
+      [
+        "E6",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "occupied",
+      "mA": null
+    }
+  },
+  {
+    "id": "resistor_path",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E5",
+        "-"
+      ]
+    ],
+    "expected": {
+      "status": "resistor_only",
+      "mA": 15.151515
+    }
+  },
+  {
+    "id": "led_bridged",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "A2"
+      ],
+      [
+        "E6",
+        "-"
+      ],
+      [
+        "B5",
+        "B6"
+      ]
+    ],
+    "expected": {
+      "status": "resistor_only",
+      "mA": 15.151515
+    }
+  },
+  {
+    "id": "parallel_unsupported",
+    "power": true,
+    "ohms": 330,
+    "resistor": [
+      "C2",
+      "C5"
+    ],
+    "led": [
+      "A5",
+      "A6"
+    ],
+    "wires": [
+      [
+        "+",
+        "B2"
+      ],
+      [
+        "E5",
+        "-"
+      ],
+      [
+        "D2",
+        "D6"
+      ]
+    ],
+    "expected": {
+      "status": "unsupported",
+      "mA": null
+    }
+  }
+]

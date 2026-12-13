@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101f25" />
+    <title>RealityEngine · Circuit lab</title>
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body>
+    <main id="stage" data-board="no">
+      <header>
+        <div class="brand">
+          <svg
+            viewBox="0 0 36 36"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3.4"
+          >
+            <path d="M6 30V8h15a7 7 0 0 1 0 14h-6l11 9M12 15h9" />
+            <circle cx="30" cy="29" r="3" fill="#fc9350" stroke="none" /></svg
+          >RealityEngine
+        </div>
+        <div class="divider"></div>
+        <strong id="lesson">01 &nbsp; Light an LED</strong
+        ><span class="space"></span><span id="signal">Ready</span
+        ><button id="mode">Projects</button><button id="reset">Reset</button>
+      </header>
+      <div id="workspace">
+        <section id="tray">
+          <div class="part" id="board">
+            <svg viewBox="0 0 88 38">
+              <rect x="8" y="2" width="72" height="34" rx="5" fill="#d1dedb" />
+              <path
+                d="M16 11H75M16 27H75"
+                stroke="#45555b"
+                stroke-width="5"
+                stroke-dasharray="3 4"
+              />
+              <path d="M11 19H77" stroke="#9cacac" stroke-width="3" /></svg
+            ><b>Breadboard</b>
+          </div>
+          <div class="part" id="resistor">
+            <svg viewBox="0 0 90 38">
+              <path d="M3 19H87" stroke="#d1dadb" stroke-width="3" />
+              <rect x="20" y="9" width="50" height="20" rx="8" fill="#edc690" />
+              <path d="M30 9v20m8-20v20" stroke="#e25f1c" stroke-width="5" />
+              <path d="M48 9v20" stroke="#7b4024" stroke-width="5" />
+              <path d="M61 9v20" stroke="#b99444" stroke-width="4" /></svg
+            ><b>Resistor</b>
+          </div>
+          <div class="part" id="led">
+            <svg viewBox="0 0 88 38">
+              <path d="M40 24v14m9-14v10" stroke="#c4cccf" stroke-width="3" />
+              <path d="M32 25v-9a12 12 0 0 1 24 0v9z" fill="#eb5245" />
+              <path
+                d="M37 18q0-8 5-8"
+                stroke="#ffb09d"
+                fill="none"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <path d="M29 26h30" stroke="#ff6c57" stroke-width="5" /></svg
+            ><b>Red LED</b>
+          </div>
+          <div id="jump">
+            <svg viewBox="0 0 72 32">
+              <path
+                d="M9 23Q37-14 63 23"
+                fill="none"
+                stroke="#6ed8c5"
+                stroke-width="4"
+              />
+              <path
+                d="M9 18v13m54-13v13"
+                stroke="#cbd7d7"
+                stroke-width="5"
+              /></svg
+            >Jumper<small>Drag hole to hole</small>
+          </div>
+        </section>
+        <div id="drop">
+          <div class="ghostBoard"></div>
+          <div id="dropText"><span>1</span>Drop the breadboard here</div>
+        </div>
+        <canvas id="scene" width="960" height="540"></canvas>
+        <svg id="labels" viewBox="0 0 960 540" aria-hidden="true"></svg>
+        <section id="supply">
+          <strong>5 V</strong><small>DC</small><span class="plus">+</span
+          ><span class="minus">−</span>
+        </section>
+        <section id="panel">
+          <button id="power">Power off</button>
+          <div class="readout">
+            <small>Current</small><strong id="meter">0.00 mA</strong>
+          </div>
+          <button id="ohms">330 Ω</button>
+          <button id="flip">Flip LED</button>
+          <button id="undo">Undo</button>
+          <button id="hint">Show strips</button>
+        </section>
+        <div id="hover"></div>
+        <footer>
+          <b id="phase">01 / 04</b>
+          <div>
+            <strong id="status">Place the breadboard</strong>
+            <div id="help">Move the board from the tray into the centre.</div>
+          </div>
+          <button id="task">Challenge</button>
+        </footer>
+      </div>
+      <canvas id="hand" width="960" height="540"></canvas>
+      <section id="welcome">
+        <div class="library">
+          <div class="homeTitle">
+            <h1>Circuit projects</h1>
+            <button id="newProject">＋ New project</button>
+          </div>
+          <p>Build with your camera or touch. Open a circuit to try it.</p>
+          <div class="samples">
+            <button id="traffic">
+              <i><b></b><b></b><b></b></i>Traffic light<small
+                >3 LEDs · 3 steps</small
+              >
+            </button>
+            <button id="blink">
+              <svg viewBox="0 0 120 34">
+                <path
+                  d="M1 30h20V4h24v26h26V4h24v26h24"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  fill="none"
+                /></svg
+              >Blink an LED<small>1 LED · 500 ms</small>
+            </button>
+          </div>
+          <h3>SAVED ON THIS DEVICE</h3>
+          <div id="projectList"></div>
+        </div>
+        <div class="copy">
+          <p class="eyebrow">GUIDED LAB</p>
+          <svg viewBox="0 0 330 290" id="hero"></svg>
+          <h2>Wire your first LED</h2>
+          <p>
+            Use your camera to pinch and place parts in mid-air. No electronics
+            kit needed.
+          </p>
+          <div class="start">
+            <button id="hands">Use camera</button
+            ><button id="touch">Use touch</button>
+          </div>
+          <small id="availability"
+            >For hand tracking, prop your phone up in landscape.</small
+          >
+        </div>
+      </section>
+      <section id="cal" hidden>
+        <h2 id="calTitle">Show one open hand</h2>
+        <p id="calHint">Face your palm towards the front camera.</p>
+        <div id="calMark"></div>
+        <button id="exitCal">Back</button>
+      </section>
+      <div id="fault" hidden></div>
+    </main>
+    <div id="rotate">Turn your phone sideways to use the lab.</div>
+    <script src="lab.js"></script>
+  </body>
+</html>

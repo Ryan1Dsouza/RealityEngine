@@ -1,0 +1,14 @@
+/.gradle/
+/.kotlin/
+/build/
+/app/build/
+*.log
+local.properties
+*.jks
+*.keystore
+*.iml
+.idea/
+*.png
+*.out
+*.err
+*.xml.tmp

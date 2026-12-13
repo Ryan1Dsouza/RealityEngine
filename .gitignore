@@ -1,4 +1,14 @@
+node_modules/
+dist/
+web/
+.vercel/
+.env*
 __pycache__/
-.playwright-cli/
+*.pyc
 *.log
+*.apk
+*.zip
+*.key
+*.keystore
+.vscode/
 .DS_Store
