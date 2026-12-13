@@ -10,12 +10,14 @@ export function mount() {
   s.innerHTML = `
   <canvas id="kit3d"></canvas>
   <canvas id="kitLabels" width="1920" height="1080"></canvas>
+  <canvas id="labScene" aria-label="LED assembly bench"></canvas>
   <nav>
    <button id="backHome">‹ Projects</button>
    <input id="projectName" maxlength="32" aria-label="Project name" autocomplete="off">
    <button id="saveProject">Save</button><span class="space"></span>
    ${__LAB_WEB__ ? '<button id="pairPhone">Pair phone</button>' : ""}
    <button id="handMode">Use hands</button>
+   <button id="resetLab">Reset</button><button id="flipLab">Flip LED</button>
    <button id="undoProject">Undo</button><button id="rotateBoard">↻ Rotate</button>
    <button id="runProject">▶ Run</button>
   </nav>

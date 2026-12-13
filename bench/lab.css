@@ -481,20 +481,23 @@ h3 {
 }
 .samples {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   margin: 20px 0;
 }
 .samples button {
   flex: 1;
-  padding: 16px;
+  padding: 12px;
   text-align: left;
-  font-size: 20px;
+  font-size: 17px;
 }
 .samples small,
 #meterPanel small {
   display: block;
   font-weight: 400;
   margin-top: 3px;
+}
+.samples small {
+  font-size: 14px;
 }
 .samples svg,
 .samples i {
@@ -898,4 +901,31 @@ h3 {
 }
 .pairActions {
   margin-top: 17px;
+}
+
+#studio:not(.seated) :is(#labScene, #resetLab, #flipLab),
+#studio.seated
+  :is(
+    #kit3d,
+    #kitLabels,
+    #parts,
+    #outputs,
+    #emptyBoard,
+    #emptyChip,
+    #projectName,
+    #saveProject
+  ) {
+  display: none;
+}
+#studio.seated nav button {
+  white-space: nowrap;
+  padding: 10px 12px;
+}
+#studio.seated #runProject {
+  min-width: 110px;
+}
+
+#openBench {
+  background: #154944;
+  border: 1px solid #62c7ab;
 }

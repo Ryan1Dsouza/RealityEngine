@@ -1,3 +1,4 @@
+import { seated } from "./seated.ts";
 import { $, holes, dist, type P } from "./scene.ts";
 import { kit, where, hue, boardSpace, boardScale, type Lift } from "./kit.ts";
 import { mount } from "./desk.ts";
@@ -38,6 +39,18 @@ export function projects(
     dirty = false;
   const active = () => !studio.hidden;
   const tell = (s: string) => ($("feedback").textContent = s);
+  let seat: ReturnType<typeof seated> | undefined;
+  const isLab = () => studio.classList.contains("seated");
+  $("openBench").onclick = () => {
+    running = hands = dirty = false;
+    studio.classList.add("seated");
+    studio.hidden = false;
+    $("welcome").hidden = $("sheet").hidden = true;
+    $("tracking").textContent = "";
+    $("handMode").textContent = "Use hands";
+    seat ??= seated(ctx, tell);
+    seat.open();
+  };
   function read(): Saved[] {
     try {
       const db = JSON.parse(localStorage.getItem(key) || "[]");
@@ -293,6 +306,7 @@ export function projects(
       onHome();
       stopHands();
       studio.hidden = true;
+      studio.classList.remove("seated");
       listing();
       $("welcome").hidden = false;
       return;
@@ -316,6 +330,7 @@ export function projects(
       }
       return;
     }
+    if (isLab()) return seat!.action(k);
     if (k === "runProject") {
       running = !running;
       start = performance.now();
@@ -455,6 +470,7 @@ export function projects(
       return;
     }
     if (!$("sheet").hidden) return;
+    if (isLab()) return seat!.begin(p, roll);
     if (running) {
       tell("Stop the program before editing.");
       return;
@@ -511,6 +527,7 @@ export function projects(
     p[1] + (drag?.offset?.[1] || 0),
   ];
   function cancel() {
+    if (isLab()) seat?.cancel();
     if (focus) $(focus).classList.remove("over");
     const restore = !!preview;
     preview = null;
@@ -536,6 +553,11 @@ export function projects(
     focus = k;
     if (k) $(k).classList.add("over");
     if (hand) ring(p, drag ? 8 : 13, drag ? "#ff9a57" : "#14c99a");
+    if (isLab()) {
+      if (!drag)
+        seat!.aim(p, roll, hand, hold, remote ? remoteMotion : undefined);
+      return;
+    }
     const tip = shifted(p);
     if (drag?.type === "board") {
       if (remote && hand && !hold && preview) return;
@@ -648,6 +670,11 @@ export function projects(
     }
   }
   function end(p: P, hand: boolean) {
+    if (isLab() && !drag) {
+      seat!.end(p, hand, roll);
+      cancel();
+      return;
+    }
     if (!drag) {
       cancel();
       return;

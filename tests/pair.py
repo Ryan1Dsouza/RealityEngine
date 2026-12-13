@@ -222,7 +222,31 @@ def track(project, cam):
     print("PASS mouse control and return to paired hands without recalibration")
 
 
-def exercise(browser, base, server=None):
+def assemble(project, cam):
+    cam.calibrate(project.page)
+    cam.drag((800, 166), (376, 185))
+    project.state(lab_resistor="C2,C4")
+    cam.pose((840, 273), move=550)
+    cam.pose((840, 273), True, hold=350)
+    cam.pose((444, 241), True, angle=115, move=700, hold=650)
+    cam.pose((444, 241), angle=115)
+    project.state(lab_led="E5,E4")
+    project.press("flipLab")
+    cam.drag((82, 253), (308, 186))
+    cam.drag((166, 253), (294, 272))
+    project.state(lab_wires="+,A2|-,A5")
+    cam.pose((480, 265), move=550)
+    cam.pose((480, 265), True)
+    cam.pose((530, 235), True, angle=30, move=350)
+    project.state(lab_held="board")
+    cam.show(hold=700)
+    project.state(lab_held="", lab_angle=0)
+    project.press("runProject")
+    project.state(lab_result="lit", lab_current="9.09")
+    print("PASS paired 3D assembly, wrist flip, wiring, tracking loss and current")
+
+
+def exercise(browser, base, server=None, seated=False):
     laptop = browser.new_page(viewport={"width": 960, "height": 540})
     phone = browser.new_page(
         viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True
@@ -258,7 +282,7 @@ def exercise(browser, base, server=None):
     cam = Camera(phone)
     try:
         laptop.goto(base)
-        project.press("newProject")
+        project.press("openBench" if seated else "newProject")
         project.press("pairPhone")
         link = laptop.locator("#controllerUrl")
         expect(link).to_have_attribute(
@@ -271,7 +295,7 @@ def exercise(browser, base, server=None):
         phone.wait_for_function("window.samples>4")
         project.state(remote="yes")
         assert all(page.evaluate("!document.hidden") for page in (laptop, phone))
-        track(project, cam)
+        (assemble if seated else track)(project, cam)
         sent, _, tracks = channel(phone)
         _, received, _ = channel(laptop)
         assert sent > 100 and received > 100 and tracks == 0, (sent, received, tracks)
@@ -286,7 +310,10 @@ def exercise(browser, base, server=None):
             "document.querySelector('#studio').dataset.remote==='yes'&& !document.querySelector('#cal').hidden"
         )
         cam.calibrate(laptop)
-        project.state(board="yes", part_count=2, wire_count=2, remote="yes")
+        if seated:
+            project.state(lab_result="lit", lab_current="9.09", remote="yes")
+        else:
+            project.state(board="yes", part_count=2, wire_count=2, remote="yes")
         if server:
             assert (
                 server.writes.count("offer") >= 2 and server.writes.count("answer") >= 2
@@ -317,6 +344,11 @@ if __name__ == "__main__":
                     "--disable-renderer-backgrounding",
                 ],
             ) as browser:
-                exercise(browser, f"http://127.0.0.1:{server.server_port}/", server)
+                exercise(
+                    browser,
+                    f"http://127.0.0.1:{server.server_port}/",
+                    server,
+                    seated=os.getenv("SEATED") == "1",
+                )
         finally:
             server.shutdown()

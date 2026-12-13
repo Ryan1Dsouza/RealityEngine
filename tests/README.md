@@ -12,8 +12,12 @@ python -m pip install playwright pillow
 python tests/bench.py
 python tests/hands.py
 python tests/projects.py
+python tests/seated.py
+python tests/pair.py
 python tests/browser_camera.py
 ```
+
+For the 3D pairing exercise, set the environment variable `SEATED=1` before running `python tests/pair.py`. Two Chrome sessions exchange synthetic landmarks over a real WebRTC connection using a local signalling fixture. To exercise a deployed page with mouse input, set `BENCH_URL` to its HTTPS URL before running `python tests/seated.py`.
 
 The tests cover the following behaviors.
 

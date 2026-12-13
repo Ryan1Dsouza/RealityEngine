@@ -6,6 +6,19 @@ Build a circuit with your hands in front of a camera. Grab a virtual breadboard,
 
 ![A three-LED traffic light running on the virtual breadboard](evidence/projects-traffic.png)
 
+## Wire a light on the 3D bench
+
+Choose **3D bench** in the web studio. Pinch with your camera or drag with your mouse. The blue rings show the next suggested sockets.
+
+1. Pick up the striped resistor and aim at **C2**. The second lead fits C4. Put the red LED at **E4** and E5.
+2. Connect the red terminal to **A2** and GND to **A5**. Turn on the power. With a 5 V source, a 2 V LED model and 330 Ω in series, the meter reads **9.09 mA**.
+3. Switch off and move the A5 plug to A6. Power on again. Why is the LED dark? Each row connects A through E internally, so A6 misses the LED's return path.
+4. With the power off, grab the centre groove to lift the board. The wires follow it. Twist your wrist while holding the LED to swap the leads or use **Flip LED**.
+
+![An LED on the 3D workbench](evidence/bench-lit.png)
+
+This exercise lasts until you reset or reload the page. Use **New project** for saved circuits and programmable outputs.
+
 ## Try a working project
 
 Open **Traffic light** and press **Run**. Watch red for two seconds, green for two, then amber for one. Each active branch should draw about 9.09 mA. Press **Stop**, pull the wire from E1 back to the parts box, and run again. Only red should stop lighting up. Undo restores the wire after you stop.
