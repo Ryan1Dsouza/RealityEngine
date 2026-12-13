@@ -631,3 +631,14 @@ nav {
     display: none;
   }
 }
+
+#target[data-mode="outline"] {
+  border-radius: 35% / 42%;
+  border-color: #baffcc;
+}
+#target[data-mode="outline"]:after {
+  width: 10px;
+  height: 10px;
+  background: #baffcc;
+  box-shadow: 0 0 0 1px white;
+}

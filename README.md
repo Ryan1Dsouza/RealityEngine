@@ -2,14 +2,14 @@
 
 **Use an object on your desk as a physical control for a 3D design.**
 
-[**Open the live demo**](https://ryan1dsouza.github.io/RealityEngine/demo/) · [Single-page version](https://ryan1dsouza.github.io/RealityEngine/) · iQOO Builders Cup · Open Innovation
+[**Open the live demo**](https://realityengine-studio.vercel.app/) · [Single-page version](https://ryan1dsouza.github.io/RealityEngine/) · iQOO Builders Cup · Open Innovation
 
-Point your phone at something you can slide, like a pen or a key. The phone’s camera follows the detail you tap. Its processor turns that motion into edits to a 3D pen holder. You can try different physical controls without wiring a prototype.
+Point your phone at something you can slide, like an earbud case, a pen or a key. Tap the object in the camera view. Its processor turns that motion into edits to a 3D pen holder. You can try different physical controls without wiring a prototype.
 
 ### Make a pen holder
 
-1. Choose **Open camera**. Hold the phone steady or prop it up.
-2. Tap a clear detail on the object in the camera view. Keep that spot visible as you move.
+1. Choose **Open camera**. Keep the object in view against a contrasting desk.
+2. Tap the centre of a case. A **green outline** follows its rim. Push it from the side. A **white box** follows one detail, useful for a key or pen. If you wanted the whole case, move closer and tap the centre again.
 3. Slide sideways to change the base diameter. Move towards the top of the camera view to make the holder taller.
 4. Choose **Shape** to adjust the rim and middle, or **View** to turn the model and look inside.
 5. Tap **Hold** to freeze your design. **Save STL** downloads a 3D model in millimetres.
@@ -30,9 +30,9 @@ A team designing a physical slider could compare a pen with an eraser. Start at 
 
 ### What runs on the phone?
 
-The browser tracks a single visual detail and renders the model locally. Camera frames and selected videos stay on the device. The demo needs no markers, special colours or sign-in.
+The browser follows the object and renders the model locally. Camera frames and selected videos stay on the device. The demo needs no markers, special colours or sign-in.
 
-A clear logo or corner works better than a blank or reflective surface. If a hand covers the detail, the app pauses and looks for it again. Tap again to select a different spot. Moving the phone can also move the control.
+With a green outline, the camera also looks for texture on the desk to compensate for small hand movements. On a blank surface or with a white box, hold the phone steady. A covered rim, glare or a similar object nearby can still confuse tracking. If the dot disappears, uncover the object or tap it again.
 
 [Tracking and modelling](PLAN.md) · [Browser checks and phone test plan](tests/README.md)
 

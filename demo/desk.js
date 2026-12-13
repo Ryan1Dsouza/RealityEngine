@@ -14,7 +14,7 @@ let stream = null,
 // tracking box and drawing share one 4:3 coordinate system.
 const w = 256,
   h = 192,
-  tracker = patchTracker(w, h);
+  tracker = objectTracker(w, h);
 const view = $("view"),
   image = view.getContext("2d", { alpha: false });
 const canvas = document.createElement("canvas");
@@ -58,7 +58,10 @@ function drawCameraFrame() {
     scale = Math.min(vw / w, vh / h);
   if (!scale) return;
   if (!tracking && $("which").textContent === "Waiting")
-    status("Tap to pick", "Tap a detail on the object in the camera view.");
+    status(
+      "Tap to pick",
+      "Tap the centre of a case for a green outline, or tap a detail.",
+    );
   lastTime = feed.currentTime;
   const now = performance.now();
   if (now - lastFrame > 160) previous = null;
@@ -109,7 +112,7 @@ function guideMovement() {
   const detail = {
     model: modelHint(),
     draw: inking
-      ? "Slide the object to draw. Tap a new detail to switch."
+      ? "Slide the object to draw. Tap another object to switch."
       : "Drawing paused. Tap Lower pen to continue.",
     level: "Slide the object left or right to change levels.",
     scrub: "Slide left or right to move through your video.",
@@ -118,8 +121,6 @@ function guideMovement() {
 }
 function position(x, y) {
   pos = [clamp(x), clamp(y)];
-  target.style.left = pos[0] * 100 + "%";
-  target.style.top = pos[1] * 100 + "%";
   applyPosition();
 }
 function pick(x, y) {
@@ -138,7 +139,7 @@ function pick(x, y) {
   if (!model) {
     status(
       "Tap again",
-      "Choose a visible edge, logo or corner on the object.",
+      "Try a contrasting surface or tap a clear edge or logo.",
       true,
     );
     return;
@@ -161,11 +162,27 @@ function follow(match, fresh = false) {
     if (performance.now() - missingSince < 175) return;
     valid = false;
     endTrial(trial ? "Test stopped because tracking was lost." : "");
-    status("Paused", "Show the same detail again or tap to reselect.", true);
+    status(
+      "Paused",
+      "Show the object again or tap its centre to reselect.",
+      true,
+    );
     return;
   }
-  const x = (match.x + match.dx) / w,
-    y = (match.y + match.dy) / h;
+  const dotX = match.x + match.dx,
+    dotY = match.y + match.dy;
+  const { panX = 0, panY = 0 } = match;
+  const x = (dotX - panX) / w,
+    y = (dotY - panY) / h;
+  if (fresh) target.dataset.mode = match.rx ? "outline" : "detail";
+  target.style.left = (dotX / w) * 100 + "%";
+  target.style.top = (dotY / h) * 100 + "%";
+  target.style.transform = match.rx
+    ? "translate(-50%, -50%) rotate(" + match.angle + "rad)"
+    : "";
+  paper.style.transform =
+    "translate(" + (panX / w) * 100 + "%," + (panY / h) * 100 + "%)";
+
   // Trust a verified fast movement. Interrupt ink only across actual
   // misses, new selections and time gaps in the camera stream.
   if (fresh || !valid) previous = null;
@@ -177,8 +194,8 @@ function follow(match, fresh = false) {
     Math.abs(y - pos[1]) * h >= 0.45
   )
     position(x, y);
-  target.style.width = ((2 * match.r) / w) * 100 + "%";
-  target.style.height = ((2 * match.r) / h) * 100 + "%";
+  target.style.width = ((2 * (match.rx ?? match.r)) / w) * 100 + "%";
+  target.style.height = ((2 * (match.ry ?? match.r)) / h) * 100 + "%";
   if (refresh) {
     guideMovement();
     target.hidden = false;
@@ -264,7 +281,10 @@ $("start").onclick = async () => {
     feed.srcObject = device;
     await feed.play();
     if (id === request) {
-      status("Tap to pick", "Tap a detail on the object in the camera view.");
+      status(
+        "Tap to pick",
+        "Tap the centre of a case for a green outline, or tap a detail.",
+      );
       drawCameraFrame();
     }
   } catch (error) {
