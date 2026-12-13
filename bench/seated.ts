@@ -1,3 +1,5 @@
+import { socketDetail } from "./target.ts";
+import { SocketLock } from "./precision.ts";
 import { $, dist, holes, type P } from "./scene.ts";
 import { blank, pins, solve, validHole, type Pair } from "./engine.ts";
 import { labScene, type BenchState, type Carry } from "./lab-scene.ts";
@@ -24,6 +26,13 @@ export function seated(
     initial: P = [0, 0],
     startRoll = 0,
     frame = 0;
+  const lock = new SocketLock();
+  let selected = false,
+    confirming = false,
+    flipped = false,
+    lastDraw = "";
+  let suggested = "";
+  let redrawDetail: (() => void) | null = null;
   let old: BenchState[] = [];
   const remember = () => {
     old.push(structuredClone(state));
@@ -50,25 +59,25 @@ export function seated(
       return [
         "1 / 5",
         ["C2", "C4"],
-        "Pinch or drag the striped resistor to C2. Its other lead fits C4.",
+        "Pinch or tap the resistor once, then C2. You can also drag it.",
       ];
     if (!c.led)
       return [
         "2 / 5",
         ["E4", "E5"],
-        "Place the red LED at E4 and E5. C4 and E4 are connected inside the board.",
+        "Pick the red LED, then E4. Its second lead goes into E5.",
       ];
     if (!occupied().includes("+"))
       return [
         "3 / 5",
         ["+", "A2"],
-        "Connect the red +5 V terminal to A2. A2 and C2 share a row.",
+        "Pick the red +5 V terminal, then A2. A2 and C2 share a row.",
       ];
     if (!occupied().includes("-"))
       return [
         "4 / 5",
         ["-", "A5"],
-        "Drag from GND to A5 to complete the return path.",
+        "Pick GND, then A5 to complete the return path.",
       ];
     return [
       "5 / 5",
@@ -78,6 +87,11 @@ export function seated(
   }
   function render(message?: string) {
     cancelAnimationFrame(frame);
+    lock.reset();
+    selected = confirming = flipped = false;
+    lastDraw = suggested = "";
+    redrawDetail = null;
+    data.labMode = data.labTarget = "";
     const [phase, hints, instruction] = guide(),
       { c } = state;
     const result = solve(c);
@@ -125,9 +139,9 @@ export function seated(
     }
     render();
   }
-  function nearest(p: P) {
+  function nearest(p: P, radius = 21) {
     let socket = "",
-      best = 21;
+      best = radius;
     for (const h of holes) {
       const d = dist(p, view.socket(h));
       if (d < best) {
@@ -137,32 +151,99 @@ export function seated(
     }
     return socket;
   }
-  function begin(p: P, roll: number) {
+  type Pick = { kind: Carry["kind"]; from?: string; anchor: P; label: string };
+  function pick(p: P): Pick | undefined {
+    const { c } = state;
+    const options: Pick[] = [];
+    const add = (
+      kind: Carry["kind"],
+      anchor: P,
+      label: string,
+      r: number,
+      from?: string,
+    ) => {
+      if (dist(p, anchor) < r) options.push({ kind, anchor, label, from });
+    };
+    for (const from of ["+", "-"]) {
+      const label = from === "+" ? "+5 V" : "GND";
+      add("wire", view.socket(from), label, 46, from);
+      const wire = c.wires.find((w) => w[0] === from);
+      if (wire)
+        add("wire", view.socket(wire[1]), label + " · " + wire[1], 26, from);
+    }
+    for (const kind of ["led", "resistor"] as const) {
+      const label = kind === "led" ? "Red LED" : "330 Ω";
+      const anchor = view.grip(kind);
+      if (c[kind]) {
+        add(kind, anchor, label, 29);
+        for (const lead of c[kind]!) add(kind, view.socket(lead), label, 17);
+      } else if (
+        p[0] >= 704 &&
+        p[0] < 945 &&
+        p[1] >= 118 &&
+        p[1] < 381 &&
+        (kind === "resistor" ? p[1] < 241 : p[1] >= 241)
+      ) {
+        return { kind, anchor, label };
+      }
+    }
+    if (options.length)
+      return options.sort((a, b) => dist(a.anchor, p) - dist(b.anchor, p))[0];
+    const centre = view.centre();
+    if (Math.abs(p[0] - centre[0]) < 21 && Math.abs(p[1] - centre[1]) < 125)
+      return { kind: "board", anchor: [centre[0], p[1]], label: "Lift board" };
+  }
+  function hover(p: P) {
+    if (state.c.power || p[1] < 75 || p[1] > 450) return;
+    const hit = pick(p);
+    if (!hit) return;
+    const [x, y] = hit.anchor;
+    ctx.save();
+    ctx.strokeStyle = "#85f8ca";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, hit.kind === "board" ? 15 : 32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = "bold 16px system-ui";
+    ctx.textAlign = "center";
+    const w = ctx.measureText(hit.label).width + 22,
+      top = Math.max(66, y - 70);
+    ctx.fillStyle = "#0b3035";
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, top, w, 29, 7);
+    ctx.fill();
+    ctx.fillStyle = "#a5ffe0";
+    ctx.fillText(hit.label, x, top + 20);
+    ctx.restore();
+  }
+  function begin(p: P, roll: number, hand: boolean) {
+    if (selected && held) {
+      // Freeze what the user saw BEFORE fingers closed on the second pinch.
+      if (!hand || dist(held.p, p) > 35) aim(p, roll, hand, true);
+      confirming = true;
+      return;
+    }
     cancel();
     if (state.c.power) return tell("Turn power off before moving parts.");
-    cancelAnimationFrame(frame);
-    const hole = nearest(p);
-    const from =
-      ["+", "-"].find((s) => dist(p, view.socket(s)) < 29) ??
-      state.c.wires.find((w) => w[1] === hole)?.[0];
-    const centre = view.centre();
-    const part = (["led", "resistor"] as const).find(
-      (k) => dist(view.grip(k), p) < (state.c[k] ? 23 : 36),
-    );
-    const kind = from
-      ? "wire"
-      : (part ??
-        (Math.abs(p[0] - centre[0]) < 21 && Math.abs(p[1] - centre[1]) < 125
-          ? "board"
-          : null));
-    if (!kind) {
+    const hit = pick(p);
+    if (!hit) {
       render();
       return;
     }
+    cancelAnimationFrame(frame);
+    const { kind, from } = hit;
+    const hints = guide()[1];
+    if (kind === "wire" && from === hints[0]) suggested = hints[1];
+    if (
+      (kind === "led" && hints[0] === "E4") ||
+      (kind === "resistor" && hints[0] === "C2")
+    )
+      suggested = hints[0];
     initial = p;
     startRoll = roll;
     held = { kind, p, turn: 0, height: 28, valid: false, from };
     data.labHeld = kind;
+    data.labMode = "drag";
   }
   function aim(
     p: P,
@@ -171,13 +252,20 @@ export function seated(
     hold: boolean,
     motion?: { height: number; second: P | null },
   ) {
-    if (!held || (hand && !hold)) return;
+    if (!held) {
+      hover(p);
+      return;
+    }
+    if (confirming || (!selected && hand && !hold)) {
+      redrawDetail?.();
+      return;
+    }
     const a = held,
       { kind } = a;
     const delta = ((roll - startRoll + 540) % 360) - 180;
     a.p = p;
     if (kind === "board") {
-      a.turn = delta;
+      a.turn = Math.abs(delta) < 5 ? 0 : delta;
       a.height = Math.max(20, Math.min(78, motion?.height ?? 43));
       a.p = [
         Math.max(314, Math.min(646, p[0])),
@@ -192,13 +280,14 @@ export function seated(
     const braced = !!motion?.second && dist(motion.second, view.centre()) < 155;
     const isWire = kind === "wire",
       isLed = kind === "led";
-    // Use a wider release radius when a second hand steadies the board.
-    const prev = a.target?.[isWire || a.turn === 180 ? 1 : 0];
-    const h =
-      hand && prev && dist(p, view.socket(prev)) < (braced ? 23 : 17)
-        ? prev
-        : nearest(p);
-    const reversed = isLed && state.reverse !== Math.abs(delta) > 80;
+    const near = nearest(p, hand ? 26 : 21);
+    const h = hand
+      ? lock.choose(p, near, view.socket, performance.now(), braced)
+      : near;
+    if (Math.abs(delta) > 86) flipped = true;
+    else if (Math.abs(delta) < 65) flipped = false;
+    const reversed = isLed && state.reverse !== flipped;
+    data.labTarget = h;
     a.turn = h
       ? reversed
         ? 180
@@ -224,21 +313,41 @@ export function seated(
     a.target = pair;
     const targets = pair ?? (h ? [h] : []);
     a.height = pair ? 23 : 35;
-    view.draw(state, a, targets.length ? targets : guide()[1]);
-    if (h) {
-      const label = !pair
-        ? "No room"
-        : !a.valid
-          ? "Occupied"
-          : isWire
-            ? h
-            : pair.join(" · ");
-      ctx.font = "bold 16px monospace";
-      const w = ctx.measureText(label).width + 18;
-      ctx.fillStyle = a.valid ? "#06654b" : "#9f351b";
-      ctx.fillRect(p[0] - w / 2, p[1] - 70, w, 26);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(label, p[0] - w / 2 + 9, p[1] - 51);
+    // Avoid rebuilding the WebGL scene on every camera frame while snapped.
+    const key = h ? kind + h + a.turn : "";
+    if (!key || key !== lastDraw)
+      view.draw(state, a, targets.length ? targets : guide()[1]);
+    lastDraw = key;
+    redrawDetail = h
+      ? () =>
+          socketDetail(
+            ctx,
+            view.socket(h),
+            h,
+            state.angle,
+            pair,
+            taken,
+            a.valid,
+            suggested,
+          )
+      : null;
+    redrawDetail?.();
+    const confirm = selected ? "Pinch or tap again" : "Release";
+    if (selected && !h) {
+      const name = isWire
+        ? a.from === "+"
+          ? "+5 V"
+          : "GND"
+        : isLed
+          ? "LED"
+          : "Resistor";
+      tell(
+        name +
+          " selected. Aim at " +
+          (suggested || "a hole") +
+          ", then pinch or tap again. Tap outside to cancel.",
+      );
+      return;
     }
     if (p[0] > 707 && p[1] > 92 && p[1] < 430 && dist(initial, p) > 40)
       tell("Release over the tray to remove the part or wire.");
@@ -251,7 +360,8 @@ export function seated(
     else if (a.valid)
       tell(
         (braced ? "Board steady. " : "") +
-          "Release to connect " +
+          confirm +
+          " to connect " +
           pair!.join(" to ") +
           (isLed ? ". The first lead is positive." : "."),
       );
@@ -261,10 +371,35 @@ export function seated(
   }
   function end(p: P, hand: boolean, roll: number) {
     if (!held) return;
-    if (!hand) aim(p, roll, false, true);
+    if (!hand && !confirming) aim(p, roll, false, true);
     const a = held,
       { kind, target } = a,
       { c } = state;
+    const travel = dist(initial, a.p);
+    const movedPlug =
+      kind === "wire" &&
+      target &&
+      c.wires.some((w) => w[0] === a.from && w[1] !== target[1]) &&
+      travel > 17;
+    if (
+      !confirming &&
+      !movedPlug &&
+      kind !== "board" &&
+      (travel < (hand ? 34 : 10) ||
+        (kind !== "wire" && !c[kind] && a.p[0] > 707 && travel < 85))
+    ) {
+      selected = true;
+      data.labMode = "selected";
+      $("phaseLabel").textContent =
+        kind === "wire" ? "WIRE" : kind === "led" ? "LED" : "330 Ω";
+      aim(a.p, roll, hand, false);
+      return;
+    }
+    if (confirming && data.labTarget && !a.valid) {
+      confirming = false;
+      tell("Choose a free socket with room for both ends.");
+      return;
+    }
     held = null;
     if (kind === "board") {
       if (Math.abs(a.turn) > 90) {
@@ -275,7 +410,7 @@ export function seated(
       return;
     }
     const remove = a.p[0] > 707 && a.p[1] > 92 && a.p[1] < 430;
-    if (dist(initial, a.p) < 6) {
+    if ((confirming && !target) || travel < 6) {
       render();
       return;
     }
@@ -313,5 +448,13 @@ export function seated(
       frame = requestAnimationFrame(settle);
     }
   }
-  return { open: () => render(), begin, aim, end, action, cancel };
+  return {
+    open: () => render(),
+    begin,
+    aim,
+    end,
+    action,
+    cancel,
+    pending: () => selected,
+  };
 }

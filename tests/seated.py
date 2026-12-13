@@ -70,6 +70,29 @@ with sync_playwright() as pw:
     assert read()["labResult"] == "lit" and read()["labAngle"] == "180"
     click("resetLab")
     assert read()["labResult"] == "off" and read()["labWires"] == ""
+    # Two separate clicks can be far apart without a continuous drag.
+    page.mouse.click(747, 205)
+    assert read()["labMode"] == "selected" and read()["labHeld"] == "resistor", read()
+    page.mouse.move(376, 185)
+    shot("socket")
+    assert read()["labTarget"] == "C2"
+    page.mouse.click(376, 185)
+    assert read()["labResistor"] == "C2,C4", read()
+    page.mouse.click(897, 330)
+    page.mouse.click(371, 241)
+    assert read()["labLed"] == "" and read()["labMode"] == "selected", read()
+    page.mouse.click(444, 241)
+    assert read()["labLed"] == "E4,E5"
+    page.mouse.click(57, 278)
+    page.keyboard.press("Escape")
+    assert read()["labMode"] == "" and read()["labWires"] == ""
+    for start, end in [((57, 278), (308, 186)), ((195, 265), (294, 272))]:
+        page.mouse.click(*start)
+        assert read()["labMode"] == "selected"
+        page.mouse.click(*end)
+    click("runProject")
+    assert read()["labResult"] == "lit"
+    print("PASS two-step picks, occupied retry, cancellation and both wires")
     click("backHome")
     click("blink")
     assert not page.locator("#labScene").is_visible()

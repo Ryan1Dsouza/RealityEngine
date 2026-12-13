@@ -1,3 +1,4 @@
+import { steadyPoint } from "./precision.ts";
 import { $, dist, type P } from "./scene.ts";
 import { Grip } from "./engine.ts";
 type Joint = [number, number, number];
@@ -107,7 +108,9 @@ export function startInput(ui: Hooks) {
     $("tracking").textContent = v;
     $("signal").textContent = v;
   };
+  let missingAt: number | null = null;
   const reset = () => {
+    missingAt = null;
     if (!lost) ui.interrupt();
     lost = true;
     old = previous = press = release = null;
@@ -172,6 +175,11 @@ export function startInput(ui: Hooks) {
       calibrate();
     }
     dimensions = key;
+    const precise = live && $("studio").classList.contains("seated");
+    if (precise && !lost && !p.hand && dt <= 0.15) {
+      missingAt ??= t;
+      if (t - missingAt < 100) return;
+    }
     if (p.lostSinceLast || dt > 0.15) reset();
     if (
       !p.hand ||
@@ -211,6 +219,18 @@ export function startInput(ui: Hooks) {
           "Face your palm towards the camera in even light. Move away if fingertips are clipped.",
         );
       return;
+    }
+    if (missingAt !== null) {
+      const unsafe =
+        t - missingAt > 115 ||
+        (grip.phase === "held" && ratio >= 0.48) ||
+        (old && dist(u, old) > 0.065);
+      missingAt = null;
+      if (unsafe) {
+        reset();
+        return;
+      }
+      grip.since = null;
     }
     side = p.hand.side;
     lost = false;
@@ -311,12 +331,15 @@ export function startInput(ui: Hooks) {
     const speed = previous ? dist(previous, raw) / Math.max(0.001, dt) : 0;
     const alpha =
       1 / (1 + 1 / (2 * Math.PI * (1.6 + 0.013 * speed) * Math.max(0.001, dt)));
-    const q: P = previous
-      ? [
-          previous[0] + alpha * (raw[0] - previous[0]),
-          previous[1] + alpha * (raw[1] - previous[1]),
-        ]
-      : raw;
+
+    const q: P = precise
+      ? steadyPoint(previous, raw, dt)
+      : previous
+        ? [
+            previous[0] + alpha * (raw[0] - previous[0]),
+            previous[1] + alpha * (raw[1] - previous[1]),
+          ]
+        : raw;
     previous = q;
     if (grip.phase === "ready") ui.resume();
     if (event === "grab") {
@@ -329,7 +352,12 @@ export function startInput(ui: Hooks) {
       if (!enabled) return;
     } else if (grip.phase === "ready" && ratio >= 0.48) press = q;
     else if (grip.phase === "held" && ratio < 0.48) release = q;
-    const pin = grip.phase === "held" && ratio >= 0.48 && release ? release : q;
+    const pin =
+      precise && grip.phase === "ready" && ratio < 0.48 && press
+        ? press
+        : grip.phase === "held" && ratio >= 0.48 && release
+          ? release
+          : q;
     ui.aim(pin, true, grip.phase === "held" && ratio < 0.48);
     skeleton(ui.ctx, pts, u, pin, w, h, palm);
     set(

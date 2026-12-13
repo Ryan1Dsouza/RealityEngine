@@ -1,3 +1,4 @@
+import { steadyPoint } from "./precision.ts";
 import { Grip } from "./engine.ts";
 import { skeleton } from "./input.ts";
 import { $, dist, type P } from "./scene.ts";
@@ -102,7 +103,10 @@ export function remoteHands(ui: Hooks) {
     peerRaw: P | null = null,
     originSpan = 0,
     paused = true;
+  let missingAt: number | null = null;
+  let stableRoll: number | null = null;
   function resetGrip() {
+    missingAt = stableRoll = null;
     ui.cancel();
     grip.reset();
     assist.reset();
@@ -169,6 +173,13 @@ export function remoteHands(ui: Hooks) {
     const hands = p.hands
       .map((hand) => handSample(hand, w, h))
       .filter((h) => h !== null);
+    // A missed inference can happen mid-pinch. Freeze the preview briefly.
+    // A hand returning open, far away or with another identity cannot commit it.
+    const precise = studio.classList.contains("seated") && quad.length === 4;
+    if (precise && !paused && !hands.length && !p.hands.length) {
+      missingAt ??= now;
+      if (now - missingAt < 100) return;
+    }
     if (!hands.length) {
       if (!paused) resetGrip();
       return;
@@ -177,6 +188,18 @@ export function remoteHands(ui: Hooks) {
     if (!hand) {
       resetGrip();
       return;
+    }
+    if (missingAt !== null) {
+      const unsafe =
+        now - missingAt > 115 ||
+        (grip.phase === "held" && hand.pinch >= 0.48) ||
+        (smoothed && dist(smoothed, mapPoint(hand.u, quad)) > 90);
+      missingAt = null;
+      if (unsafe) {
+        resetGrip();
+        return;
+      }
+      grip.since = null;
     }
     primary = hand.side;
     paused = false;
@@ -250,16 +273,23 @@ export function remoteHands(ui: Hooks) {
     const alpha = smoothed
       ? bound(0.25 + dist(smoothed, raw) * 0.009 + dt * 0.1, 0.25, 0.9)
       : 1;
-    const point: P = smoothed
-      ? [
-          smoothed[0] + (raw[0] - smoothed[0]) * alpha,
-          smoothed[1] + (raw[1] - smoothed[1]) * alpha,
-        ]
-      : raw;
+    const point: P = precise
+      ? steadyPoint(smoothed, raw, dt)
+      : smoothed
+        ? [
+            smoothed[0] + (raw[0] - smoothed[0]) * alpha,
+            smoothed[1] + (raw[1] - smoothed[1]) * alpha,
+          ]
+        : raw;
     smoothed = point;
     if (event === "grab") originSpan = hand.span;
+    stableRoll ??= hand.roll;
+    const turn = ((hand.roll - stableRoll + 540) % 360) - 180;
+    stableRoll =
+      ((stableRoll + turn * (Math.abs(turn) > 18 ? 0.78 : 0.24) + 540) % 360) -
+      180;
     ui.motion({
-      roll: hand.roll,
+      roll: precise ? stableRoll : hand.roll,
       tilt: hand.tilt,
       height: bound(
         (hand.span / Math.max(1, originSpan) - 1) * 210 + 42,
@@ -278,7 +308,11 @@ export function remoteHands(ui: Hooks) {
     } else if (grip.phase === "ready" && hand.pinch >= 0.48) hover = point;
     else if (grip.phase === "held" && hand.pinch < 0.48) held = point;
     const aim =
-      grip.phase === "held" && hand.pinch >= 0.48 && held ? held : point;
+      precise && grip.phase === "ready" && hand.pinch < 0.48 && hover
+        ? hover
+        : grip.phase === "held" && hand.pinch >= 0.48 && held
+          ? held
+          : point;
     ui.aim(aim, true, grip.phase === "held" && hand.pinch < 0.48);
     if (other)
       skeleton(

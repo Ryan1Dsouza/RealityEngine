@@ -8,7 +8,9 @@ Build a circuit with your hands in front of a camera. Grab a virtual breadboard,
 
 ## Wire a light on the 3D bench
 
-Choose **3D bench** in the web studio. Pinch with your camera or drag with your mouse. The blue rings show the next suggested sockets.
+Choose **3D bench** in the web studio. The blue rings show the next suggested sockets.
+
+**Pinch twice to place a part.** Pinch and open over the tray or a terminal. Move with your fingers apart. Check the highlighted hole in the enlarged grid, then pinch and open again to place it. You can also tap twice or drag. Pinch outside the board or press Escape to cancel.
 
 1. Pick up the striped resistor and aim at **C2**. The second lead fits C4. Put the red LED at **E4** and E5.
 2. Connect the red terminal to **A2** and GND to **A5**. Turn on the power. With a 5 V source, a 2 V LED model and 330 Ω in series, the meter reads **9.09 mA**.

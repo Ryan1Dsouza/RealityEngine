@@ -224,7 +224,19 @@ def track(project, cam):
 
 def assemble(project, cam):
     cam.calibrate(project.page)
-    cam.drag((800, 166), (376, 185))
+    # Offset from the part, brief pinch, then move with an OPEN hand.
+    cam.pose((744, 201), move=480)
+    cam.pose((744, 201), True)
+    cam.pose((750, 206))
+    project.state(lab_mode="selected", lab_held="resistor")
+    cam.pose((376, 185), move=620, hold=480)
+    project.state(lab_target="C2")
+    for point in [(386, 191), (369, 176), (380, 199), (382, 189)]:
+        cam.pose(point, hold=110)
+        project.state(lab_target="C2")
+    cam.pose((379, 204), True)
+    cam.pose((376, 185))
+
     project.state(lab_resistor="C2,C4")
     cam.pose((840, 273), move=550)
     cam.pose((840, 273), True, hold=350)
@@ -232,7 +244,20 @@ def assemble(project, cam):
     cam.pose((444, 241), angle=115)
     project.state(lab_led="E5,E4")
     project.press("flipLab")
-    cam.drag((82, 253), (308, 186))
+    cam.pose((58, 278), move=620)
+    cam.pose((58, 278), True)
+    cam.pose((58, 278))
+    project.state(lab_mode="selected", lab_held="wire")
+    cam.pose((303, 213), move=590)
+    project.state(lab_target="A3")
+    cam.pose((308, 186), move=140, hold=450)
+    project.state(lab_target="A2")
+    cam.pose((308, 205), True)
+    cam.pose((308, 186))
+    project.state(lab_wires="+,A2")
+    print(
+        "PASS open-hand aiming, jitter, deliberate adjacent-row change and closing drift"
+    )
     cam.drag((166, 253), (294, 272))
     project.state(lab_wires="+,A2|-,A5")
     cam.pose((480, 265), move=550)

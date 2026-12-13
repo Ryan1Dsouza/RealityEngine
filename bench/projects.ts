@@ -1,3 +1,4 @@
+import { SocketLock } from "./precision.ts";
 import { seated } from "./seated.ts";
 import { $, holes, dist, type P } from "./scene.ts";
 import { kit, where, hue, boardSpace, boardScale, type Lift } from "./kit.ts";
@@ -321,16 +322,22 @@ export function projects(
         stopHands();
         tell("Touch or drag to edit.");
       } else {
+        if (isLab()) cancel();
         hands = true;
         $("handMode").textContent = "Use touch";
         switchHands(true);
         tell(
-          "Pinch to grab. Hold over a socket until the ring turns green, then release.",
+          isLab()
+            ? "Pinch and open to pick. Move with fingers open, then pinch again to place."
+            : "Pinch to grab. Hold over a socket until the ring turns green, then release.",
         );
       }
       return;
     }
-    if (isLab()) return seat!.action(k);
+    if (isLab()) {
+      ctx.clearRect(0, 0, 960, 540);
+      return seat!.action(k);
+    }
     if (k === "runProject") {
       running = !running;
       start = performance.now();
@@ -450,6 +457,7 @@ export function projects(
     }
     return "";
   }
+  const socketLock = new SocketLock();
   function socket(p: P) {
     let best = "",
       radius = 18;
@@ -470,7 +478,7 @@ export function projects(
       return;
     }
     if (!$("sheet").hidden) return;
-    if (isLab()) return seat!.begin(p, roll);
+    if (isLab()) return seat!.begin(p, roll, hands || remote);
     if (running) {
       tell("Stop the program before editing.");
       return;
@@ -527,6 +535,7 @@ export function projects(
     p[1] + (drag?.offset?.[1] || 0),
   ];
   function cancel() {
+    socketLock.reset();
     if (isLab()) seat?.cancel();
     if (focus) $(focus).classList.remove("over");
     const restore = !!preview;
@@ -621,7 +630,14 @@ export function projects(
       (drag && studio.contains(document.getElementById(drag.type)))
     )
       return;
-    const h = socket(tip);
+    const h = hand
+      ? socketLock.choose(
+          tip,
+          socket(tip),
+          (h) => where(d, h),
+          performance.now(),
+        )
+      : socket(tip);
     if (h !== mark) {
       mark = h;
       since = performance.now();
@@ -671,8 +687,10 @@ export function projects(
   }
   function end(p: P, hand: boolean) {
     if (isLab() && !drag) {
+      pointer = null;
+      ctx.clearRect(0, 0, 960, 540);
       seat!.end(p, hand, roll);
-      cancel();
+      if (!seat!.pending()) ctx.clearRect(0, 0, 960, 540);
       return;
     }
     if (!drag) {
@@ -809,12 +827,27 @@ export function projects(
     aim(p, false);
   };
   studio.onpointermove = (e) => {
-    if (e.pointerId === pointer) aim(xy(e), false);
+    if (
+      e.pointerId === pointer ||
+      (isLab() &&
+        !remote &&
+        !hands &&
+        e.buttons === 0 &&
+        e.pointerType === "mouse")
+    )
+      aim(xy(e), false);
   };
   studio.onpointerup = (e) => {
     if (e.pointerId === pointer) end(xy(e), false);
   };
   studio.onpointercancel = () => cancel();
+  studio.onpointerleave = () => {
+    if (isLab() && pointer === null && !hands && !remote)
+      ctx.clearRect(0, 0, 960, 540);
+  };
+  document.addEventListener("keydown", (e) => {
+    if (active() && isLab() && e.key === "Escape") cancel();
+  });
   return {
     active,
     begin,
