@@ -1,4 +1,4 @@
-// All three controls receive the same normalised point from the camera.
+// All four controls receive the same normalised point from the camera.
 const paper = $("paper"),
   pen = paper.getContext("2d");
 let action = "model",
@@ -7,7 +7,8 @@ let action = "model",
   hasInk = false;
 function resetPaper() {
   pen.clearRect(0, 0, paper.width, paper.height);
-  previous = null;
+  previous =
+    inking && valid ? [pos[0] * paper.width, pos[1] * paper.height] : null;
   hasInk = false;
   $("save").disabled = $("erase").disabled = true;
 }
@@ -100,8 +101,11 @@ $("sound").onclick = async () => {
 };
 function runSlider(x) {
   // A small dead band at each boundary prevents repeated clicks from jitter.
-  const t = clamp((x - 0.08) / 0.84) * 5;
-  if (!level || t > level + 0.055 || t < level - 1.055) {
+  // The marker moves continuously while the five level buttons snap.
+  $("cursor").hidden = false;
+  $("cursor").style.left = x * 100 + "%";
+  const t = x * 5;
+  if (!level || t > level + 0.024 || t < level - 1.024) {
     const next = Math.min(5, 1 + Math.floor(t));
     if (next !== level) {
       level = next;
@@ -222,8 +226,9 @@ function assign(name) {
   rebaseModel();
   paper.hidden = $("drawing").hidden = name !== "draw";
   $("levels").hidden = name !== "level";
+  $("cursor").hidden = true;
   $("movie").hidden = name !== "scrub";
-  if (valid) {
+  if (valid && missingSince === null) {
     applyPosition();
     guideMovement();
   }

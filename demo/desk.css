@@ -306,10 +306,28 @@ details p {
   margin: 10px 0;
   font-size: 14px;
 }
+.rail {
+  margin: 15px 0 10px;
+  position: relative;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+#cursor {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: #e9602b;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #994329;
+  transform: translate(-50%, -50%);
+}
 #stops {
   display: flex;
   gap: 5px;
-  margin: 16px 0;
+  margin: 10px 0;
 }
 #stops span {
   background: #e1e9e4;

@@ -1,6 +1,6 @@
 // Deterministic moving subjects with a known centre in 256 by 192 camera space.
 // Run from motion.py inside Chromium. The tracker never sees the coordinates.
-function motionTest(kind) {
+function motionTest(kind, fast = false) {
   const w = 256,
     h = 192,
     tracker = patchTracker(w, h);
@@ -18,10 +18,41 @@ function motionTest(kind) {
     times: [],
     errors: [],
   };
+  // In the faster run a full sweep can take only six camera frames.
+  // Integrate exposure along the motion direction to simulate shutter blur.
+  function path(i) {
+    const t = i / 140;
+    return fast
+      ? [126 + 87 * Math.sin(i * 0.41), 94 + 49 * Math.sin(i * 0.29)]
+      : [60 + t * 135 + 16 * Math.sin(t * 20), 95 + 44 * Math.sin(t * 13)];
+  }
+  function smear(data, dx, dy) {
+    const out = new Uint8ClampedArray(data);
+    const stride = 4 * w;
+    const taps = [];
+    for (let j = -5; j <= 5; j++)
+      taps.push(
+        Math.round(dx * j * 0.042) * 4 + Math.round(dy * j * 0.042) * stride,
+      );
+    for (let i = 8 * stride; i < data.length - 8 * stride; i += 4) {
+      if (i % stride < 40 || i % stride > stride - 40) continue;
+      let r = 0,
+        g = 0,
+        b = 0;
+      for (const off of taps) {
+        r += data[i + off];
+        g += data[i + off + 1];
+        b += data[i + off + 2];
+      }
+      out[i] = r / 11;
+      out[i + 1] = g / 11;
+      out[i + 2] = b / 11;
+    }
+    return out;
+  }
   function pose(i) {
-    const t = i / 140,
-      x = 60 + t * 135 + 16 * Math.sin(t * 20),
-      y = 95 + 44 * Math.sin(t * 13);
+    const t = i / 140;
+    const [x, y] = path(i);
     c.fillStyle = "#ad916d";
     c.fillRect(0, 0, w, h);
     for (let a = 0; a < 192; a += 3) {
@@ -87,7 +118,11 @@ function motionTest(kind) {
     }
     c.fillStyle = "rgba(18,26,33," + (0.16 - 0.16 * Math.cos(t * 14)) + ")";
     c.fillRect(0, 0, w, h);
-    const pixels = c.getImageData(0, 0, w, h).data;
+    let pixels = c.getImageData(0, 0, w, h).data;
+    if (fast && i > 0 && !hidden) {
+      const [a, b] = path(i - 1);
+      pixels = smear(pixels, x - a, y - b);
+    }
     for (let j = 0; j < pixels.length; j += 4) {
       const noise = ((j * 373 + i * 161) % 173) / 20 - 4;
       for (let k = 0; k < 3; k++) pixels[j + k] += noise;

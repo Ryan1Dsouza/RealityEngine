@@ -16,7 +16,11 @@ with sync_playwright() as p:
     for kind in ("fob", "pen", "cap"):
         stats = page.evaluate("kind => motionTest(kind)", kind)
         print(stats)
+        rapid = page.evaluate("kind => motionTest(kind,true)", kind)
+        print("Rapid", rapid)
         if len(sys.argv) == 1:
             assert stats["within4"] >= 125 and stats["hiddenLocks"] == 0
             assert stats["lost"] <= 5
+            assert rapid["within4"] >= 115 and rapid["wrong"] <= 3
+            assert rapid["hiddenLocks"] == 0
     browser.close()

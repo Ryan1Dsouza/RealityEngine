@@ -2,12 +2,13 @@
 // changes of scale. Never replace the reference with a possible obstruction.
 function patchTracker(width, height) {
   const limit = (x, a, b) => Math.max(a, Math.min(b, x));
-  const n = 11,
+  const n = 13,
     count = n * n,
     offsets = new Int32Array(count);
-  let ref = null,
+  let background = null,
+    ref = null,
     state = null;
-  function capture(data, x, y, r) {
+  function capture(data, x, y, r, blur = 0) {
     const cx = limit(Math.round(x), r, width - 1 - r),
       cy = limit(Math.round(y), r, height - 1 - r);
     const points = [],
@@ -15,14 +16,27 @@ function patchTracker(width, height) {
       pixels = new Float32Array(count * 3);
     let energy = 0,
       index = 0;
-    for (let j = -5; j <= 5; j++)
-      for (let i = -5; i <= 5; i++) {
-        const dx = Math.round((i * r) / 5),
-          dy = Math.round((j * r) / 5);
+    for (let j = -6; j <= 6; j++)
+      for (let i = -6; i <= 6; i++) {
+        const dx = Math.round((i * r) / 6),
+          dy = Math.round((j * r) / 6);
         points.push([dx, dy]);
         const p = ((cy + dy) * width + cx + dx) * 4;
         for (let k = 0; k < 3; k++) {
-          const v = data[p + k];
+          let v = data[p + k];
+          if (
+            blur &&
+            cx + dx >= blur &&
+            cx + dx < width - blur &&
+            cy + dy >= blur &&
+            cy + dy < height - blur
+          ) {
+            let sum = 0;
+            for (let row = -blur; row <= blur; row++)
+              for (let col = -blur; col <= blur; col++)
+                sum += data[p + k + (row * width + col) * 4];
+            v = sum / (2 * blur + 1) ** 2;
+          }
           pixels[index++] = v;
           colour[k] += v / count;
         }
@@ -53,9 +67,23 @@ function patchTracker(width, height) {
       if (ref.contrast >= 31) break;
     }
     if (ref.contrast < 10) {
+      background = null;
       ref = null;
       return null;
     }
+    // The central detail can disappear under shutter blur. Compare the
+    // low-pass contrast at two scales and keep extra context only if useful.
+    const small = capture(data, x, y, Math.max(13, ref.r), 2);
+    const wide = capture(
+      data,
+      x,
+      y,
+      Math.min(41, Math.max(19, Math.round(ref.r * 1.22))),
+      2,
+    );
+    const stable = wide.contrast > small.contrast * 1.08 ? wide : small;
+    if (stable.contrast >= 10) ref = stable;
+    background = data;
     state = {
       x: ref.x,
       y: ref.y,
@@ -135,9 +163,25 @@ function patchTracker(width, height) {
           const d2 = (x - px) ** 2 + (y - py) ** 2;
           const score =
             compare(x, y) -
-            Math.min(0.065, d2 * 0.0004) -
+            Math.min(0.045, d2 * 0.00012) -
             0.025 * Math.abs(angle - s.angle) -
             0.05 * Math.abs(scale - s.scale);
+          // Exclude a far-away lookalike that was already in the background.
+          if (
+            score > best &&
+            (Math.abs(x - s.x) > ref.r || Math.abs(y - s.y) > ref.r)
+          ) {
+            let change = 0;
+            const start = 4 * (width * y + x);
+            for (let j = 0; j < count; j += 3) {
+              const p = start + offsets[j];
+              change +=
+                Math.abs(background[p] - data[p]) +
+                Math.abs(background[p + 1] - data[p + 1]) +
+                Math.abs(background[p + 2] - data[p + 2]);
+            }
+            if (change < count * Math.min(15, ref.contrast * 0.3)) continue;
+          }
           if (score > best) {
             best = score;
             bx = x;
@@ -150,9 +194,15 @@ function patchTracker(width, height) {
     // Look near the measured motion first. A cheap full-frame pass handles
     // sudden displacements and recovery after a hand passes over the object.
     search(s.x, s.y, 0, 1, s.angle, s.scale);
-    search(Math.round(px), Math.round(py), 14, 2, s.angle, s.scale);
+    search(Math.round(px), Math.round(py), 18, 3, s.angle, s.scale);
     search(bx, by, 2, 1, ba, bs);
-    if (best < 0.66) {
+    // Reversals can put the object behind the prediction. Check both
+    // directions before paying for a wider scan.
+    if (best < 0.72) {
+      search(s.x, s.y, 44, 4, s.angle, s.scale);
+      search(bx, by, 3, 1, ba, bs);
+    }
+    if (best < 0.62) {
       search(0, 0, Math.max(width, height), 3, s.angle, s.scale);
       search(bx, by, 3, 1, ba, bs);
       if (
@@ -163,7 +213,7 @@ function patchTracker(width, height) {
         search(bx, by, 3, 1, ba, bs);
       }
     }
-    if (best < 0.965) {
+    if (best < 0.955) {
       const ax = bx,
         ay = by,
         angle = ba,
@@ -180,13 +230,18 @@ function patchTracker(width, height) {
           search(bx, by, 1, 1, mid + da, limit(size + ds, 0.67, 1.5));
     }
     const jump = Math.hypot(bx - s.x, by - s.y);
-    if (best < (s.miss || jump > 19 ? 0.64 : 0.54)) {
+    // A blurred match close to a sustained trajectory can still be useful.
+    // A distant recovery must pass the stricter threshold.
+    const continuing = !s.miss && Math.hypot(bx - px, by - py) < 13;
+    const threshold = !s.miss && (continuing || jump <= 19) ? 0.54 : 0.64;
+    if (best < threshold) {
       s.vx = s.vy = 0;
       s.miss++;
       return null;
     }
-    const vx = jump > 19 ? 0 : 0.65 * (bx - s.x) + 0.35 * s.vx;
-    const vy = jump > 19 ? 0 : 0.65 * (by - s.y) + 0.35 * s.vy;
+    const vx = jump > 60 ? 0 : 0.65 * (bx - s.x) + 0.35 * s.vx;
+    const vy = jump > 60 ? 0 : 0.65 * (by - s.y) + 0.35 * s.vy;
+    background = data;
     const co = Math.cos(ba) * bs,
       si = Math.sin(ba) * bs;
     state = {
@@ -208,7 +263,7 @@ function patchTracker(width, height) {
     pick,
     locate,
     clear() {
-      ref = state = null;
+      background = ref = state = null;
     },
   };
 }

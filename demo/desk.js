@@ -50,7 +50,7 @@ function drawCameraFrame() {
     return;
   if (
     fallback &&
-    (lastTime === feed.currentTime || performance.now() - lastFrame < 24)
+    (lastTime === feed.currentTime || performance.now() - lastFrame < 12)
   )
     return;
   const vw = feed.videoWidth,
@@ -60,7 +60,9 @@ function drawCameraFrame() {
   if (!tracking && $("which").textContent === "Waiting")
     status("Tap to pick", "Tap a detail on the object in the camera view.");
   lastTime = feed.currentTime;
-  lastFrame = performance.now();
+  const now = performance.now();
+  if (now - lastFrame > 160) previous = null;
+  lastFrame = now;
   image.drawImage(
     feed,
     (vw - scale * w) / 2,
@@ -129,6 +131,7 @@ function pick(x, y) {
   const model = tracker.pick(pixels(), x * w, y * h);
   tracking = valid = !!model;
   target.hidden = !tracking;
+  $("cursor").hidden = true;
   level = 0;
   levels.forEach((el) => el.classList.remove("current"));
   endTrial();
@@ -152,6 +155,8 @@ function follow(match, fresh = false) {
     previous = null;
     if (trial) trial.reached = null;
     target.classList.add("lost");
+    target.hidden = true;
+    $("cursor").hidden = true;
     // Freeze immediately. A single blurry frame should not cancel a test.
     if (performance.now() - missingSince < 175) return;
     valid = false;
@@ -161,20 +166,22 @@ function follow(match, fresh = false) {
   }
   const x = (match.x + match.dx) / w,
     y = (match.y + match.dy) / h;
-  if (fresh || !valid || Math.hypot(x - pos[0], y - pos[1]) > 0.22)
-    previous = null;
+  // Trust a verified fast movement. Interrupt ink only across actual
+  // misses, new selections and time gaps in the camera stream.
+  if (fresh || !valid) previous = null;
   if (!valid && !fresh) rebaseModel();
   const refresh = !valid || fresh || missingSince !== null;
   if (
     refresh ||
-    Math.abs(x - pos[0]) * w >= 0.85 ||
-    Math.abs(y - pos[1]) * h >= 0.85
+    Math.abs(x - pos[0]) * w >= 0.45 ||
+    Math.abs(y - pos[1]) * h >= 0.45
   )
     position(x, y);
   target.style.width = ((2 * match.r) / w) * 100 + "%";
   target.style.height = ((2 * match.r) / h) * 100 + "%";
   if (refresh) {
     guideMovement();
+    target.hidden = false;
     target.classList.remove("lost");
     $("trial").disabled = false;
   }
@@ -238,6 +245,7 @@ $("start").onclick = async () => {
     const device = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: "environment" },
+        frameRate: { ideal: 60 },
         width: { ideal: 960 },
         height: { ideal: 720 },
       },

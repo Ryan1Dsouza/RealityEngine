@@ -15,10 +15,19 @@ Set `BROWSER_CHANNEL` to `chrome` for installed Chrome. Set `TEST_VIDEO` to a sh
 ## What the checks cover
 
 - **motion.py** generates a fob, pen and cap with known positions, rotation, scale changes, brightness changes, noise and occlusion. The score counts visible frames within four pixels of the target on the 256 × 192 tracking image. Fully hidden frames are evaluated separately.
-- **sync.py** supplies a moving camera stream in portrait and landscape. It locates the target in the actual preview pixels and compares it with the on-screen marker, using tracking-image coordinates. It also checks that the model changes and tests the animation-frame fallback.
+- **sync.py** supplies a moving camera stream in portrait and landscape. It locates the target in the actual preview pixels and compares it with the on-screen marker, using tracking-image coordinates. It checks the animation-frame fallback too. A rapid motion pass compares the live marker to the model profile, drawing pixels at endpoints and midpoints, and the continuous slider pointer.
 - **desk.py** covers selection, 3D editing, Hold, Reset, mesh download and edge continuity, drawing, PNG export, slider timing, repeated trials, cancellation, recovery, camera shutdown and denied access.
 
-The motion test recorded 395 out of 399 visible frames within four pixels, compared with 120 for the earlier tracker in commit `65d7a73`. No match was reported on the 24 fully hidden frames. These results describe the generated sequences alone.
+## Fast-motion regression
+
+The rapid sequence adds sweeps that cross most of the frame in six camera frames, direction reversals and simulated exposure blur. Re-run the previous implementation by passing its saved `match.js` path as an argument to `tests/motion.py`.
+
+| Generated sequence | Prior version (d83d5ab) | Current |
+| --- | ---: | ---: |
+| Regular, within four pixels | 395 / 399 | 399 / 399 |
+| Rapid with blur, within four pixels | 171 / 399 | 381 / 399 |
+
+On the rapid run the current version missed 16 visible frames. Another two had more than four pixels of error. No match was reported in the 24 fully covered frames. These are repeatable browser test cases used in development. They do not measure real phone latency or accuracy.
 
 ## Physical phone checks
 

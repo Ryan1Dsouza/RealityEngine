@@ -89,6 +89,13 @@ def test_desk_camera(page, portrait):
     page.locator("#shape").click()
     page.evaluate("paint(122,60)")
     page.wait_for_function("form.flare>5 && form.waist>1")
+    kept_shape = page.evaluate("({...form})")
+    page.evaluate("paint(null)")
+    expect(page.locator("#which")).to_have_text("Paused")
+    expect(page.locator("#target")).to_be_hidden()
+    page.evaluate("paint(98,70)")
+    expect(page.locator("#which")).to_have_text("Tracking")
+    assert kept_shape == page.evaluate("form")
     page.locator("#orbit").click()
     page.evaluate("paint(157,76)")
     page.wait_for_function("form.azimuth>.7")
@@ -110,6 +117,9 @@ def test_desk_camera(page, portrait):
     page.wait_for_function("Math.abs(pos[0]*256-78)<3")
     page.evaluate("paint(157,69)")
     page.wait_for_function("Math.abs(pos[0]*256-157)<3 && Math.abs(pos[1]*192-69)<3")
+    # Check the midpoint of the long segment too. A large jump between
+    # confirmed frames should not leave a hole in the exported line.
+    assert page.evaluate("pen.getImageData(440,317,1,1).data[3] > 0")
     page.evaluate("paint(null)")
     expect(page.locator("#which")).to_have_text("Paused")
     before = page.locator("#paper").evaluate("c=>c.toDataURL()")
@@ -118,6 +128,7 @@ def test_desk_camera(page, portrait):
     page.evaluate("paint(100,79)")
     expect(page.locator("#which")).to_have_text("Tracking")
     assert page.evaluate("hasInk")
+    assert before == page.locator("#paper").evaluate("c=>c.toDataURL()")
     with page.expect_download() as result:
         page.locator("#save").click()
     assert result.value.path().read_bytes()[:4] == b"\x89PNG"
@@ -144,6 +155,7 @@ def test_desk_camera(page, portrait):
     page.locator("#trial").click()
     page.evaluate("paint(null)")
     expect(page.locator("#outcome")).to_contain_text("stopped")
+    expect(page.locator("#cursor")).to_be_hidden()
     page.evaluate("paint(110,77)")
     expect(page.locator("#which")).to_have_text("Tracking")
     page.locator("#scrub").click()

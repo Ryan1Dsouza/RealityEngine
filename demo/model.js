@@ -37,8 +37,8 @@ function adjustModel(x, y) {
     form.width = bound(Math.round(anchor.width + dx * 125), 46, 120);
     form.height = bound(Math.round(anchor.height + dy * 155), 48, 145);
   } else if (tool === "shape") {
-    form.flare = bound(Math.round(anchor.flare + dx * 40), -9, 14);
-    form.waist = bound(Math.round(anchor.waist + dy * 35), -8, 12);
+    form.flare = bound(Math.round((anchor.flare + dx * 40) * 10) / 10, -9, 14);
+    form.waist = bound(Math.round((anchor.waist + dy * 35) * 10) / 10, -8, 12);
   } else {
     form.azimuth = anchor.azimuth + dx * Math.PI * 2;
     form.elevation = bound(anchor.elevation + dy * 2, -0.42, 1.45);
@@ -71,11 +71,18 @@ $("resetModel").onclick = () => {
   selectTool("size");
 };
 
-function cupMesh(spec) {
+// Mesh connectivity never changes. Reuse it, the trig table and vertex
+// storage while a gesture is in progress rather than allocating every frame.
+const ringTable = Array.from({ length: 80 }, (_, i) => {
+  const a = (i * Math.PI) / 40;
+  return [Math.cos(a), Math.sin(a), Math.cos(20 * a)];
+});
+function cupMesh(spec, cache) {
   const { width, height, waist, flare } = spec;
-  const sides = 80,
-    verts = [],
-    faces = [];
+  const sides = ringTable.length,
+    verts = cache?.verts ?? [],
+    faces = cache?.faces ?? [];
+  let index = 0;
   function radius(t) {
     return width / 2 + flare * t + waist * Math.sin(Math.PI * t);
   }
@@ -85,11 +92,18 @@ function cupMesh(spec) {
   function ring(z, r, flute = 0, finish = 0) {
     const row = [];
     for (let i = 0; i < (r === 0 ? 1 : sides); i++) {
-      const a = (i * Math.PI * 2) / sides;
-      const d = r + flute * Math.cos(20 * a);
-      row.push(verts.length);
-      verts.push([d * Math.cos(a), d * Math.sin(a), z]);
+      const dir = ringTable[i],
+        d = r + flute * dir[2];
+      if (!cache) {
+        row.push(index);
+        verts.push([0, 0, 0]);
+      }
+      const v = verts[index++];
+      v[0] = d * dir[0];
+      v[1] = d * dir[1];
+      v[2] = z;
     }
+    if (cache) return;
     if (previousRing) {
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides;
@@ -141,21 +155,27 @@ const W = design.width,
   H = design.height;
 const img = context.createImageData(W, H),
   depth = new Float32Array(W * H);
+const previewMesh = cupMesh(form);
+const projected = previewMesh.verts.map(() => [0, 0, 0]);
+let lastModel = "";
 function renderModel() {
-  const { verts, faces } = cupMesh(form);
+  const key = Object.values(form).join(",");
+  if (key === lastModel) return;
+  lastModel = key;
+  const { verts, faces } = cupMesh(form, previewMesh);
   const ca = Math.cos(form.azimuth),
     sa = Math.sin(form.azimuth);
   const ce = Math.cos(form.elevation),
     se = Math.sin(form.elevation);
-  const project = ([x, y, z]) => {
-    const u = x * ca - y * sa,
-      v = x * sa + y * ca;
-    return [u, v * se + z * ce, v * ce - z * se];
-  };
-  const projected = verts.map(project);
   let top = -Infinity,
     bottom = Infinity;
-  for (const v of projected) {
+  for (let i = 0; i < verts.length; i++) {
+    const pt = verts[i],
+      v = projected[i];
+    const away = pt[0] * sa + pt[1] * ca;
+    v[0] = pt[0] * ca - pt[1] * sa;
+    v[1] = away * se + pt[2] * ce;
+    v[2] = away * ce - pt[2] * se;
     top = Math.max(top, v[1]);
     bottom = Math.min(bottom, v[1]);
   }
@@ -167,18 +187,32 @@ function renderModel() {
   }
   depth.fill(-Infinity);
   img.data.fill(0);
-  for (const [i, j, k, finish] of faces) {
-    const [x, y, z] = projected[i],
-      b = projected[j],
-      c = projected[k];
+  for (let i = 0; i < faces.length; i++) {
+    const face = faces[i],
+      origin = projected[face[0]],
+      b = projected[face[1]],
+      c = projected[face[2]],
+      finish = face[3];
+    const x = origin[0],
+      y = origin[1],
+      z = origin[2];
     const ux = b[0] - x,
       uy = b[1] - y,
       vx = c[0] - x,
       vy = c[1] - y;
     const det = ux * vy - uy * vx;
     if (det >= -0.000001) continue;
-    const [nx, ny, nz] = project(normal(verts[i], verts[j], verts[k]));
-    const light = Math.max(0, -0.53 * nx + 0.64 * ny - 0.55 * nz);
+    // Undo the screen Y flip and account for projected pixel scale.
+    const uz = (b[2] - z) * scale,
+      vz = (c[2] - z) * scale;
+    const nx = uy * vz - uz * vy,
+      ny = ux * vz - uz * vx,
+      nz = det;
+    const light = Math.max(
+      0,
+      (-0.53 * nx + 0.64 * ny - 0.55 * nz) /
+        Math.sqrt(nx * nx + ny * ny + nz * nz),
+    );
     const brightness = (finish === 2 ? 0.36 : 0.62) + 0.51 * light;
     const red = finish === 1 ? 255 : 221,
       green = finish === 1 ? 176 : 103,
@@ -207,9 +241,9 @@ function renderModel() {
     form.width + " mm base · " + form.height + " mm tall";
   $("profile").textContent =
     "Rim Ø " +
-    (form.width + 2 * form.flare) +
+    +(form.width + 2 * form.flare).toFixed(1) +
     " mm · Middle Ø " +
-    (form.width + form.flare + 2 * form.waist) +
+    +(form.width + form.flare + 2 * form.waist).toFixed(1) +
     " mm";
 }
 function stl(spec) {

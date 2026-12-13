@@ -5,8 +5,8 @@ The phone supplies the camera, display and processing for the prototype. An ever
 ## Following a detail
 
 - **Preview.** The camera and the overlay use the same 4:3 image. The app samples the frame on screen when a finger touches it. New video frames drive the updates. Older browsers can use the display refresh loop.
-- **Matching.** The tracker looks near the last motion estimate, compares patterns under different brightness, angle and scale, then searches more widely if needed. The original reference stays fixed to limit drift.
-- **Recovery.** When a match is uncertain, input freezes. A very brief miss can recover without interrupting a timed test. A longer gap pauses tracking, cancels the test and breaks the drawing stroke. The model keeps its shape when the object returns.
+- **Matching.** The tracker compares detail at two sizes and keeps the wider view when it adds contrast. A slightly blurred reference helps match moving objects. It searches near the predicted location and then on both sides of the last position to catch reversals. A wider search rejects distant matches that were already visible in the background. The original reference stays fixed to limit drift.
+- **Recovery.** An uncertain match hides the marker and breaks the stroke immediately. A brief miss can recover without cancelling a timed test. A longer gap pauses tracking and cancels the test. The model keeps its shape when the object returns.
 
 This is local image matching. It does not recognise object names or determine their real dimensions. Repeated textures, blur, reflections, sharp turns, strong shadows and camera movement can cause errors.
 
@@ -18,7 +18,7 @@ The app creates a mesh from rings at different heights, with a base, fluted oute
 
 ## Comparing two physical controls
 
-The slider uses five levels and a small dead band around each boundary to limit unwanted switching. The phone can play tones and request vibration. The timer includes a half-second hold at the target. Results from the same starting level are compared within the current session. A team can repeat the task in different orders and record failed trials as well as successful ones.
+The slider pointer follows the tracked horizontal position continuously. The slider uses five levels and a small dead band around each boundary to limit unwanted switching. The phone can play tones and request vibration. The timer includes a half-second hold at the target. Results from the same starting level are compared within the current session. A team can repeat the task in different orders and record failed trials as well as successful ones.
 
 ## Next experiments
 
