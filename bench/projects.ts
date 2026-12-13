@@ -1,5 +1,5 @@
 import { $, holes, dist, type P } from "./scene.ts";
-import { kit, where, hue } from "./kit.ts";
+import { kit, where, hue, boardSpace, boardScale, type Lift } from "./kit.ts";
 import { mount } from "./desk.ts";
 import {
   analyse,
@@ -22,6 +22,10 @@ export function projects(
 ) {
   const studio = mount(),
     name = $("projectName") as HTMLInputElement;
+  let remote = false,
+    onHome = () => {},
+    onInput = () => false;
+  let remoteMotion = { roll: 0, tilt: 0, height: 42, second: null as P | null };
   let draw: ReturnType<typeof kit>,
     d = example(),
     id = "",
@@ -176,7 +180,11 @@ export function projects(
   }, 32);
   function position(b: Design, x: number, y: number) {
     b.x = clamp(x, 493, 554);
-    b.y = b.angle % 180 === 0 ? clamp(y, 228, 310) : 269;
+    const a = (b.angle * Math.PI) / 180;
+    const half =
+      (198 * Math.abs(Math.sin(a)) + 157 * Math.abs(Math.cos(a))) *
+      boardScale(b.angle);
+    b.y = half >= 194 ? 269 : clamp(y, 70 + half, 468 - half);
   }
   function stopHands() {
     switchHands(false);
@@ -282,6 +290,7 @@ export function projects(
     if (k === "backHome") {
       if (dirty && !save()) return;
       running = false;
+      onHome();
       stopHands();
       studio.hidden = true;
       listing();
@@ -293,6 +302,7 @@ export function projects(
       return;
     }
     if (k === "handMode") {
+      if (onInput()) return;
       if (hands) {
         stopHands();
         tell("Touch or drag to edit.");
@@ -398,6 +408,9 @@ export function projects(
     i?: number;
     from?: string;
     roll?: number;
+    two?: { start: number; board: number };
+    remoteAngle?: number;
+    initialTilt?: number;
   };
   let drag: Drag | null = null,
     mark = "",
@@ -436,6 +449,7 @@ export function projects(
   }
   function begin(p: P) {
     const k = button(p);
+    if (k === "pairPhone") return;
     if (k && !k.startsWith("part-")) {
       drag = { type: k, at: p };
       return;
@@ -487,8 +501,8 @@ export function projects(
     }
     if (
       d.board &&
-      Math.abs(p[0] - d.x) < (d.angle % 180 ? 157 : 198) &&
-      Math.abs(p[1] - d.y) < (d.angle % 180 ? 198 : 157)
+      Math.abs(boardSpace(d, p)[0]) < 198 &&
+      Math.abs(boardSpace(d, p)[1]) < 157
     )
       drag = { type: "board", at: p, offset: [d.x - p[0], d.y - p[1]], roll };
   }
@@ -524,19 +538,49 @@ export function projects(
     if (hand) ring(p, drag ? 8 : 13, drag ? "#ff9a57" : "#14c99a");
     const tip = shifted(p);
     if (drag?.type === "board") {
+      if (remote && hand && !hold && preview) return;
       const b = { ...d, board: true },
         delta = ((roll - (drag.roll ?? roll) + 540) % 360) - 180;
-      if (hand && Math.abs(delta) > 42)
+      let lift: boolean | Lift = true;
+      if (remote && hand) {
+        drag.initialTilt ??= remoteMotion.tilt;
+        if (remoteMotion.second && dist(p, remoteMotion.second) > 65) {
+          const angle =
+            (Math.atan2(
+              remoteMotion.second[1] - p[1],
+              remoteMotion.second[0] - p[0],
+            ) *
+              180) /
+            Math.PI;
+          drag.two ??= { start: angle, board: preview?.angle ?? b.angle };
+          drag.remoteAngle = drag.two.board + (angle - drag.two.start);
+        } else if (drag.two) {
+          drag.two = undefined;
+          drag.roll = roll - (drag.remoteAngle ?? d.angle) + d.angle;
+        }
+        b.angle =
+          ((drag.two
+            ? (drag.remoteAngle ?? d.angle)
+            : d.angle + ((roll - (drag.roll ?? roll) + 540) % 360) - 180) +
+            720) %
+          360;
+        lift = {
+          tilt: clamp(remoteMotion.tilt - drag.initialTilt - 0.22, -0.62, 0.46),
+          height: remoteMotion.height,
+        };
+      } else if (hand && Math.abs(delta) > 42)
         b.angle = (d.angle + (delta > 0 ? 90 : 270)) % 360;
       b.x = clamp(tip[0], 210, 735);
       b.y = clamp(tip[1], 150, 386);
       preview = b;
       studio.dataset.lifted = "yes";
       $("emptyBoard").hidden = true;
-      draw(b, [], [], true);
+      studio.dataset.previewAngle = String(b.angle);
+      studio.dataset.height = String(lift === true ? 88 : lift.height);
+      draw(b, [], [], lift);
       tell(
         "Lifted · " +
-          b.angle +
+          Math.round(b.angle) +
           "°   /   Move to the bench and release. Twist your wrist to rotate.",
       );
       return;
@@ -571,7 +615,7 @@ export function projects(
       ctx.lineTo(...goal);
       ctx.stroke();
     } else if (drag) {
-      const length = drag.type === "resistor" ? 68 : 34,
+      const length = (drag.type === "resistor" ? 68 : 34) * boardScale(d.angle),
         a = (d.angle * Math.PI) / 180;
       const b: P = [
         goal[0] - length * Math.sin(a),
@@ -721,7 +765,14 @@ export function projects(
     ];
   }
   studio.onpointerdown = (e) => {
-    if (hands || !e.isPrimary || !$("sheet").hidden || !$("cal").hidden) return;
+    if (
+      hands ||
+      remote ||
+      !e.isPrimary ||
+      !$("sheet").hidden ||
+      !$("cal").hidden
+    )
+      return;
     const p = xy(e),
       k = button(p);
     if ((k && !k.startsWith("part-")) || e.target === name) return;
@@ -745,5 +796,25 @@ export function projects(
     cancel,
     stopHands,
     setRoll: (n: number) => (roll = n),
+    useRemote(on: boolean, paired = on) {
+      remote = on;
+      studio.dataset.remote = on ? "yes" : "no";
+      $("handMode").textContent = on
+        ? "Use mouse"
+        : paired
+          ? "Use phone"
+          : "Use hands";
+      cancel();
+    },
+    setRemoteMotion(pose: typeof remoteMotion) {
+      remoteMotion = pose;
+      roll = pose.roll;
+    },
+    onInput(fn: () => boolean) {
+      onInput = fn;
+    },
+    onHome(fn: () => void) {
+      onHome = fn;
+    },
   };
 }

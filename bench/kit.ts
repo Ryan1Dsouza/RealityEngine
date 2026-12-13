@@ -13,16 +13,53 @@ export function local(h: string): P {
   const i = h.charCodeAt(0) - 65;
   return [34 * (i + (i >= 5 ? 1 : 0) - 5), 34 * (Number(h[1]) - 4.5)];
 }
-export function project(d: Design, p: P, lift = false): P {
+export type Lift = { tilt: number; height: number };
+function lifted(lift: boolean | Lift): Lift {
+  return typeof lift === "object"
+    ? lift
+    : lift
+      ? { tilt: -0.29, height: 88 }
+      : { tilt: 0, height: 0 };
+}
+export function boardScale(angle: number) {
+  const a = (angle * Math.PI) / 180;
+  const y = 198 * Math.abs(Math.sin(a)) + 157 * Math.abs(Math.cos(a));
+  return Math.min(1, 198 / y);
+}
+export function boardSpace(d: Design, p: P): P {
+  const a = (-d.angle * Math.PI) / 180,
+    x = p[0] - d.x,
+    y = p[1] - d.y;
+  const scale = boardScale(d.angle);
+  return [
+    (x * Math.cos(a) - y * Math.sin(a)) / scale,
+    (x * Math.sin(a) + y * Math.cos(a)) / scale,
+  ];
+}
+function point(
+  d: Design,
+  p: P,
+  lift: boolean | Lift,
+  z = 0,
+): [number, number, number] {
+  const pose = lifted(lift);
   const a = (d.angle * Math.PI) / 180,
     x = p[0] * Math.cos(a) - p[1] * Math.sin(a),
     y = p[0] * Math.sin(a) + p[1] * Math.cos(a);
+  const scale = boardScale(d.angle) * (1 + pose.height * 0.00068);
   return [
-    d.x + x * (lift ? 1.06 : 1),
-    d.y + y * (lift ? 1.06 * Math.cos(0.29) : 1) - (lift ? 12 : 0),
+    d.x + x * scale,
+    d.y +
+      (y * Math.cos(pose.tilt) + z * Math.sin(pose.tilt)) * scale -
+      pose.height * 0.135,
+    pose.height + (-y * Math.sin(pose.tilt) + z * Math.cos(pose.tilt)) * scale,
   ];
 }
-export const where = (d: Design, h: string, lift = false): P =>
+export function project(d: Design, p: P, lift: boolean | Lift = false): P {
+  const [x, y] = point(d, p, lift);
+  return [x, y];
+}
+export const where = (d: Design, h: string, lift: boolean | Lift = false): P =>
   pins.includes(h)
     ? [268, 155 + pins.indexOf(h) * 56]
     : project(d, local(h), lift);
@@ -186,14 +223,20 @@ export function kit() {
     ctx.textBaseline = "middle";
     ctx.fillText(text, ...p);
   }
-  return (d: Design, ma: number[], high: string[], lift = false) => {
+  return (
+    d: Design,
+    ma: number[],
+    high: string[],
+    lift: boolean | Lift = false,
+  ) => {
     ctx.clearRect(0, 0, 960, 540);
     board.visible = d.board;
     chip.visible = d.chip;
-    board.position.set(d.x, 540 - d.y + (lift ? 12 : 0), lift ? 88 : 0);
+    const pose = lifted(lift);
+    board.position.set(d.x, 540 - d.y + pose.height * 0.135, pose.height);
     chip.position.y = 540 - 269;
-    board.rotation.set(lift ? -0.29 : 0, 0, (-d.angle * Math.PI) / 180, "XYZ");
-    board.scale.setScalar(lift ? 1.06 : 1);
+    board.rotation.set(pose.tilt, 0, (-d.angle * Math.PI) / 180, "XYZ");
+    board.scale.setScalar(boardScale(d.angle) * (1 + pose.height * 0.00068));
     parts(d);
     clear(wires);
     if (d.board) {
@@ -256,7 +299,10 @@ export function kit() {
       }
     }
     for (const [a, b] of d.wires) {
-      const [[x, y], [u, v]] = [where(d, a, lift), where(d, b, lift)];
+      const tip = (h: string): [number, number, number] =>
+        pins.includes(h) ? [...where(d, h), 18] : point(d, local(h), lift, 9);
+      const [[x, y, z], [u, v, q]] = [tip(a), tip(b)];
+      const maxZ = Math.max(z, q);
       const pin = [a, b].find((h) => pins.includes(h));
       const color =
         pin === "GND"
@@ -269,19 +315,12 @@ export function kit() {
                 ? "#e3a123"
                 : "#009a7d";
       const curve = new T.CubicBezierCurve3(
-        new T.Vector3(x, 540 - y, 24),
-        new T.Vector3(x + (u - x) * 0.35, 540 - y + 24, 80),
-        new T.Vector3(u + (x - u) * 0.3, 540 - v + 19, 66),
-        new T.Vector3(u, 540 - v, 24),
+        new T.Vector3(x, 540 - y, z),
+        new T.Vector3(x + (u - x) * 0.35, 540 - y + 24, maxZ + 55),
+        new T.Vector3(u + (x - u) * 0.3, 540 - v + 19, maxZ + 40),
+        new T.Vector3(u, 540 - v, q),
       );
-      add(
-        wires,
-        new T.TubeGeometry(curve, 22, 3.4, 8, false),
-        color,
-        0,
-        0,
-        lift ? 144 : 0,
-      );
+      add(wires, new T.TubeGeometry(curve, 22, 3.4, 8, false), color, 0, 0, 0);
     }
     renderer.render(scene, cam);
   };

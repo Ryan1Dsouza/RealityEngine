@@ -1,6 +1,7 @@
 import { $ } from "./scene.ts";
 import { colors } from "./circuit.ts";
 import { hue } from "./kit.ts";
+declare const __LAB_WEB__: boolean;
 export function mount() {
   const s = document.createElement("section");
   s.id = "studio";
@@ -13,6 +14,7 @@ export function mount() {
    <button id="backHome">‹ Projects</button>
    <input id="projectName" maxlength="32" aria-label="Project name" autocomplete="off">
    <button id="saveProject">Save</button><span class="space"></span>
+   ${__LAB_WEB__ ? '<button id="pairPhone">Pair phone</button>' : ""}
    <button id="handMode">Use hands</button>
    <button id="undoProject">Undo</button><button id="rotateBoard">↻ Rotate</button>
    <button id="runProject">▶ Run</button>

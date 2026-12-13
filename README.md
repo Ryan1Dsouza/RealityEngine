@@ -12,6 +12,18 @@ Open **Traffic light** and press **Run**. Watch red for two seconds, green for t
 
 Open **Blink an LED** for a simpler circuit. **Edit program** lets you switch pins on and off, set the time for each step and change the number of steps. Try doubling the first 500 ms delay. The red LED will stay on longer.
 
+## Use your phone with a laptop
+
+1. Open the studio on your laptop and enter a project. Choose **Pair phone**.
+2. Scan the QR code with your phone and open the link in its browser. Use **Start camera**. The rear camera is the default for a phone mounted over the desk. Flip, rotate or mirror the preview if needed.
+3. With one hand, set the four corners shown on the laptop. Hold the hand still at each corner with your fingers apart, then pinch and release.
+4. Pick up the centre of the board and roll your wrist to turn it. Move your hand closer to the camera to raise the board. Bring in a second pinch while you hold the board to turn it with both hands. The board settles flat when you release.
+5. Switch to **Use mouse** for fine wiring. **Use phone** returns to your calibrated hand controls. Use **Unlink** when you're done.
+
+Both devices need access to the pairing page. Start on the same Wi-Fi or hotspot. The pairing service handles encrypted connection setup. The phone processes the camera locally and streams the 21 hand landmarks per visible hand over WebRTC. There is no video call or Bluetooth connection.
+
+A rotated or bumped phone can require recalibration. The apparent height comes from the hand's size in the camera image, so it is approximate. Live performance on a physical phone has yet to be measured.
+
 ## Make your own
 
 1. Choose **New project**, name it and drag in a board and controller. Select **Use hands** for camera controls. Keep the whole hand in view. Pinch once to practise, then set two comfortable corners of your reach.

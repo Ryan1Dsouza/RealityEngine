@@ -12,3 +12,4 @@ __pycache__/
 *.keystore
 .vscode/
 .DS_Store
+.vercel

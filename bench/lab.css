@@ -839,3 +839,63 @@ h3 {
 #rotate {
   font-size: 17px;
 }
+
+#studio nav {
+  gap: 8px;
+}
+#studio nav:has(#pairPhone) #projectName {
+  width: 178px;
+}
+#pairPhone {
+  white-space: nowrap;
+}
+#pairSheet {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  background: #08181dd6;
+}
+#pairSheet article {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  width: 720px;
+  padding: 28px;
+  background: #152e37;
+  border: 1px solid #47646d;
+  border-radius: 19px;
+}
+.pairCopy {
+  flex: 1;
+}
+.pairLabel {
+  margin: 0 0 9px;
+  color: #98edcb;
+  font: 600 14px monospace;
+}
+.pairCopy h2 {
+  font-size: 30px;
+  margin: 0;
+}
+.pairCopy p:not(.pairLabel) {
+  color: #c1d4da;
+}
+#linkStatus {
+  font-weight: 700;
+  min-height: 22px;
+}
+#pairQR {
+  width: 248px;
+  height: 248px;
+  border-radius: 12px;
+  background: white;
+}
+#controllerUrl {
+  display: inline-block;
+  color: #a6f4db;
+}
+.pairActions {
+  margin-top: 17px;
+}

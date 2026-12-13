@@ -30,7 +30,7 @@ type Hooks = {
   cancel: () => void;
   interrupt: () => void;
 };
-function skeleton(
+export function skeleton(
   ctx: CanvasRenderingContext2D,
   pts: Joint[],
   u: P,
@@ -38,6 +38,7 @@ function skeleton(
   w: number,
   h: number,
   palm: number,
+  opacity = 1,
 ) {
   // Project the articulated joints relative to a shared pinch point. Relative
   // depth affects thickness, never the chosen socket.
@@ -47,6 +48,7 @@ function skeleton(
     anchor[1] + (y - u[1]) * h * scale,
   ]);
   ctx.save();
+  ctx.globalAlpha = opacity;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.fillStyle = "#19655277";
