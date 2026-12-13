@@ -4,7 +4,8 @@ function patchTracker(width, height) {
   const limit = (x, a, b) => Math.max(a, Math.min(b, x));
   const n = 13,
     count = n * n,
-    offsets = new Int32Array(count);
+    offsets = new Int32Array(count),
+    columns = new Int16Array(count);
   let background = null,
     ref = null,
     state = null;
@@ -111,8 +112,21 @@ function patchTracker(width, height) {
       bs = s.scale;
     // A normalised correlation score ignores most exposure changes. A small
     // colour and contrast penalty rejects unrelated patches of the same shape.
-    function compare(x, y) {
+    function outside(i, x, p) {
+      return (
+        p < 0 ||
+        p >= data.length ||
+        x + columns[i] < 0 ||
+        x + columns[i] >= width
+      );
+    }
+    function compare(x, y, clipped) {
       const at = (y * width + x) * 4;
+      let samples = count,
+        referenceEnergy = energy,
+        sr = 0,
+        sg = 0,
+        sb = 0;
       let rr = 0,
         gg = 0,
         bb = 0,
@@ -120,28 +134,49 @@ function patchTracker(width, height) {
         total = 0;
       for (let i = 0; i < count; i++) {
         const p = at + offsets[i],
-          r = data[p],
-          g = data[p + 1],
-          b = data[p + 2],
           k = i * 3;
+        if (clipped && outside(i, x, p)) {
+          // Remove the missing samples from the reference too. Its mean
+          // and contrast must describe the same pixels as the live frame.
+          samples--;
+          sr -= pixels[k];
+          sg -= pixels[k + 1];
+          sb -= pixels[k + 2];
+          referenceEnergy -=
+            pixels[k] ** 2 + pixels[k + 1] ** 2 + pixels[k + 2] ** 2;
+          continue;
+        }
+        const r = data[p],
+          g = data[p + 1],
+          b = data[p + 2];
         rr += r;
         gg += g;
         bb += b;
         total += r * r + g * g + b * b;
         dot += r * pixels[k] + g * pixels[k + 1] + b * pixels[k + 2];
       }
-      const variance = total - (rr * rr + gg * gg + bb * bb) / count;
-      if (dot <= 0 || variance < Math.max(energy * 0.095, count * 65))
+      if (samples < count * 0.42) return -1;
+      if (clipped) {
+        referenceEnergy -= (sr * sr + sg * sg + sb * sb) / samples;
+        dot -= (rr * sr + gg * sg + bb * sb) / samples;
+        if (referenceEnergy < energy * 0.22) return -1;
+      }
+      const variance = total - (rr * rr + gg * gg + bb * bb) / samples;
+      if (
+        dot <= 0 ||
+        variance < Math.max(referenceEnergy * 0.095, samples * 65)
+      )
         return -1;
-      const red = rr / count - colour[0],
-        green = gg / count - colour[1],
-        blue = bb / count - colour[2];
+      const red = (rr - sr) / samples - colour[0],
+        green = (gg - sg) / samples - colour[1],
+        blue = (bb - sb) / samples - colour[2];
       const avg = (red + green + blue) / 3;
       const tint =
         Math.abs(red - avg) + Math.abs(green - avg) + Math.abs(blue - avg);
-      const ratio = Math.sqrt(variance / energy);
+      const ratio = Math.sqrt(variance / referenceEnergy);
       return (
-        dot / (energy * ratio) -
+        dot / (referenceEnergy * ratio) -
+        0.13 * (1 - samples / count) -
         0.0012 * Math.abs(avg) -
         0.002 * tint -
         0.1 * Math.abs(1 - ratio)
@@ -151,18 +186,23 @@ function patchTracker(width, height) {
       const a = Math.cos(angle) * scale,
         b = Math.sin(angle) * scale;
       const margin = Math.round(ref.r * (Math.abs(a) + Math.abs(b)));
-      const right = Math.min(width - 1 - margin, cx + radius),
-        bottom = Math.min(height - 1 - margin, cy + radius);
+      const right = Math.min(width - 1, cx + radius),
+        bottom = Math.min(height - 1, cy + radius);
       for (let i = 0; i < count; i++) {
         const [x, y] = points[i];
-        offsets[i] =
-          4 * (Math.round(x * a - y * b) + Math.round(y * a + x * b) * width);
+        columns[i] = Math.round(x * a - y * b);
+        offsets[i] = 4 * (columns[i] + Math.round(y * a + x * b) * width);
       }
-      for (let y = Math.max(margin, cy - radius); y <= bottom; y += step)
-        for (let x = Math.max(margin, cx - radius); x <= right; x += step) {
+      for (let y = Math.max(0, cy - radius); y <= bottom; y += step)
+        for (let x = Math.max(0, cx - radius); x <= right; x += step) {
+          const clipped =
+            x < margin ||
+            y < margin ||
+            x >= width - margin ||
+            y >= height - margin;
           const d2 = (x - px) ** 2 + (y - py) ** 2;
           const score =
-            compare(x, y) -
+            compare(x, y, clipped) -
             Math.min(0.045, d2 * 0.00012) -
             0.025 * Math.abs(angle - s.angle) -
             0.05 * Math.abs(scale - s.scale);
@@ -175,6 +215,7 @@ function patchTracker(width, height) {
             const start = 4 * (width * y + x);
             for (let j = 0; j < count; j += 3) {
               const p = start + offsets[j];
+              if (clipped && outside(j, x, p)) continue;
               change +=
                 Math.abs(background[p] - data[p]) +
                 Math.abs(background[p + 1] - data[p + 1]) +

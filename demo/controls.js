@@ -99,7 +99,13 @@ $("sound").onclick = async () => {
   $("sound").textContent = soundOn ? "Sound on" : "Sound off";
   if (level) tone();
 };
+// A wide object cannot put its centre in the outer levels while fully
+// visible. Give it the same usable travel as a smaller object.
+function travel(x, inset) {
+  return clamp((x - inset) / (1 - 2 * inset));
+}
 function runSlider(x) {
+  x = travel(x, Math.max(0, (controlInset - 0.15) / 0.7));
   // A small dead band at each boundary prevents repeated clicks from jitter.
   // The marker moves continuously while the five level buttons snap.
   $("cursor").hidden = false;
@@ -169,7 +175,7 @@ let clipURL = "";
 function seek(x) {
   if (!clipURL || clip.readyState < 1 || !Number.isFinite(clip.duration))
     return;
-  const t = clamp((x - 0.1) / 0.8);
+  const t = travel(x, Math.max(0.1, controlInset));
   clip.currentTime = clip.duration * t;
   $("value").textContent =
     clip.currentTime.toFixed(1) + " / " + clip.duration.toFixed(1) + " s";

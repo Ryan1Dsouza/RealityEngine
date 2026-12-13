@@ -5,6 +5,7 @@ From the repository root, run the following with Python 3.11 or later.
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python tests/edges.py
 python tests/case.py
 python tests/motion.py
 python tests/sync.py
@@ -15,6 +16,7 @@ Set `BROWSER_CHANNEL` to `chrome` for installed Chrome. Set `TEST_VIDEO` to a sh
 
 ## What the checks cover
 
+- **edges.py** starts at the centre, crosses each border partway, follows the perimeter and checks taps near each side. It tests three case sizes and a small detail, all five slider levels, and two handheld sweeps with a simulated finger and glare.
 - **case.py** uses generated light and dark cases at six sizes, a moving reflection, a finger, a similar object, a brief disappearance and optional motion blur. It measures marker error and slider travel separately as the background shifts. A simulated camera stream checks touch selection, 3D profile changes, the ink under the dot and slider position.
 - **motion.py** generates a fob, pen and cap with known positions, rotation, scale changes, brightness changes, noise and occlusion. The score counts visible frames within four pixels of the target on the 256 × 192 tracking image. Fully hidden frames are evaluated separately.
 - **sync.py** supplies a moving camera stream in portrait and landscape. It locates the target in the actual preview pixels and compares it with the on-screen marker, using tracking-image coordinates. It checks the animation-frame fallback too. A rapid motion pass compares the live marker to the model profile, drawing pixels at endpoints and midpoints, and the continuous slider pointer.

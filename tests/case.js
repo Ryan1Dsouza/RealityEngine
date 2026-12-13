@@ -1,5 +1,5 @@
 // Synthetic camera input. Coordinates refer to the 256 x 192 tracking image.
-({ light, plain, rx, ry, blur = false, streamTest = false }) => {
+({ light, plain, rx, ry, blur = false, streamTest = false, edges = false }) => {
   const board = document.createElement("canvas");
   board.width = 340;
   board.height = 260;
@@ -29,8 +29,12 @@
     const jx = plain ? 0 : Math.round(9 * Math.sin(0.34 * n)),
       jy = plain ? 0 : Math.round(7 * Math.sin(0.23 * n));
     const t = Math.max(n - 18, 0);
-    const x = 115 + 62 * Math.sin(0.39 * t),
+    let x = 115 + 62 * Math.sin(0.39 * t),
       y = 96 + 27 * Math.sin(0.31 * t);
+    if (edges && t > 0) {
+      x = 128 + (t <= 42 ? (128 - 0.55 * rx) * Math.sin(t * 0.3) : 0);
+      y = 96 + (t > 42 ? (96 - 0.55 * ry) * Math.sin((t - 42) * 0.3) : 0);
+    }
     c.save();
     c.scale(3, 3);
     c.translate(jx, jy);

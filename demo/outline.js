@@ -16,48 +16,64 @@ function objectTracker(w, h) {
     const co = Math.cos(angle),
       si = Math.sin(angle);
     const offsets = new Int32Array(64);
+    const dx = new Int16Array(32),
+      dy = new Int16Array(32);
+    let mx = 0,
+      my = 0;
     for (let i = 0; i < 32; i++) {
       const u = rays[i][0] * rx,
         v = rays[i][1] * ry;
       const x = u * co - v * si,
         y = u * si + v * co;
       offsets[i * 2] = Math.round(x * inner) + w * Math.round(y * inner);
-      offsets[i * 2 + 1] = Math.round(x * outer) + w * Math.round(y * outer);
+      dx[i] = Math.round(x * outer);
+      dy[i] = Math.round(y * outer);
+      offsets[i * 2 + 1] = dx[i] + w * dy[i];
+      mx = Math.max(mx, Math.abs(dx[i]));
+      my = Math.max(my, Math.abs(dy[i]));
     }
-    return offsets;
+    return { offsets, dx, dy, mx, my };
+  }
+  function inFrame(x, y, u, v) {
+    return x + u >= 0 && x + u < w && y + v >= 0 && y + v < h;
   }
   // Fit several sizes and aspect ratios around the tap. Strong contrast
   // must point in the same direction around most of the perimeter.
   function fit(data, tx, ty) {
     let best = null,
       quality = 0;
-    function attempt(x, y, rx, ry, offsets) {
+    function attempt(x, y, rx, ry, { offsets, dx, dy }) {
       if (
-        x < 1.26 * rx ||
-        x >= w - 1.26 * rx ||
-        y < 1.26 * ry ||
-        y >= h - 1.26 * ry
+        x < 0.85 * rx ||
+        x >= w - 0.85 * rx ||
+        y < 0.85 * ry ||
+        y >= h - 0.85 * ry
       )
         return;
       const p = x + y * w;
       let sum = 0,
-        strength = 0;
+        strength = 0,
+        n = 0;
       for (let i = 0; i < 64; i += 4) {
+        if (!inFrame(x, y, dx[i >> 1], dy[i >> 1])) continue;
+        n++;
         const d = map[p + offsets[i]] - map[p + offsets[i + 1]];
         sum += d;
         strength += Math.abs(d);
       }
-      if (Math.abs(sum) < 16 * 24 || Math.abs(sum) < 0.85 * strength) return;
+      if (n < 9 || Math.abs(sum) < n * 24 || Math.abs(sum) < 0.85 * strength)
+        return;
       const polarity = Math.sign(sum);
       let score = 0,
         good = 0;
       for (let i = 0; i < 64; i += 2) {
+        if (!inFrame(x, y, dx[i >> 1], dy[i >> 1])) continue;
         const d = polarity * (map[p + offsets[i]] - map[p + offsets[i + 1]]);
         if (d > 18) good++;
         score += Math.max(-30, Math.min(85, d));
       }
       const q = score / 32 + good - Math.hypot(x - tx, y - ty) * 0.32;
-      if (good >= 24 && q > quality) {
+      if (good >= Math.max(17, 1.5 * n) && q > quality) {
         quality = q;
         best = { x, y, rx, ry, polarity };
       }
@@ -79,15 +95,31 @@ function objectTracker(w, h) {
             );
       }
     if (!best) return null;
+    // A coarse aspect ratio can pull the centre inward when just one
+    // edge remains. Fit the two radii independently while both are visible.
+    const seed = best;
+    quality = 0;
+    const gap = Math.max(1, Math.round(Math.max(seed.rx, seed.ry) * 0.04));
+    for (let a = -4; a <= 4; a++)
+      for (let b = -4; b <= 4; b++) {
+        const width = seed.rx + gap * a,
+          height = seed.ry + gap * b;
+        if (width < 10 || height < 10) continue;
+        const sample = ring(width, height, 0, 0.915, 1.085);
+        for (let i = -3; i <= 3; i++)
+          for (let j = -3; j <= 3; j++)
+            attempt(seed.x + i * gap, seed.y + j * gap, width, height, sample);
+      }
     const { x, y, rx, ry, polarity } = best;
-    const offsets = ring(rx, ry, 0, 0.74, 1.24);
+    const { offsets, dx, dy } = ring(rx, ry, 0, 0.74, 1.24);
     const median = (a) => a.sort((a, b) => a - b)[a.length >> 1];
     const inside = [],
       outside = [],
       core = [];
     for (let i = 0; i < 64; i += 2) {
       inside.push(map[x + y * w + offsets[i]]);
-      outside.push(map[x + y * w + offsets[i + 1]]);
+      if (inFrame(x, y, dx[i >> 1], dy[i >> 1]))
+        outside.push(map[x + y * w + offsets[i + 1]]);
       core.push(
         map[
           x +
@@ -136,36 +168,68 @@ function objectTracker(w, h) {
     }
     let score = -1,
       best;
+    function alreadyPresent(x, y) {
+      // Do not reacquire a different object already sitting on the desk.
+      const ax = x - panX,
+        ay = y - panY;
+      if (
+        Math.hypot((ax - shape.startX) / rx, (ay - shape.startY) / ry) > 1.35
+      ) {
+        let same = 0;
+        for (const [u, v] of rays) {
+          const i = ax + Math.round(0.38 * rx * u),
+            j = ay + Math.round(0.38 * ry * v);
+          if (
+            i >= 0 &&
+            i < w &&
+            j >= 0 &&
+            j < h &&
+            (shape.reference[i + j * w] - bg) * gain > 0.55
+          )
+            same++;
+        }
+        if (same >= 20) return true;
+      }
+      return false;
+    }
     function search(x0, y0, x1, y1, step, scale, angle, margin, stride) {
-      const offsets = ring(
+      const { offsets, dx, dy, mx, my } = ring(
         rx * scale,
         ry * scale,
         angle,
         1 - margin,
         1 + margin,
       );
-      // Use the sampled rim bounds even when the case turns near an edge.
-      let mx = 0,
-        my = 0;
-      for (let i = 1; i < 64; i += 2) {
-        const dy = Math.round(offsets[i] / w);
-        mx = Math.max(mx, Math.abs(offsets[i] - dy * w));
-        my = Math.max(my, Math.abs(dy));
-      }
-      x1 = Math.min(w - 1 - mx, x1);
-      y1 = Math.min(h - 1 - my, y1);
-      for (let y = Math.max(my, y0); y <= y1; y += step)
-        for (let x = Math.max(mx, x0); x <= x1; x += step) {
+      // A case can still be recognised with one side outside the preview.
+      // Only use complete inner/outer pairs. Test both axes to prevent a
+      // sample off one side of the image from wrapping to the next row.
+      x1 = Math.min(w - 1, x1);
+      y1 = Math.min(h - 1, y1);
+      const count = 64 / stride;
+      for (let y = Math.max(0, y0); y <= y1; y += step)
+        for (let x = Math.max(0, x0); x <= x1; x += step) {
           const p = x + y * w;
-          let sum = 0;
-          for (let i = 0; i < 64; i += stride)
-            sum += map[p + offsets[i]] - map[p + offsets[i + 1]];
+          let sum = 0,
+            visible = count;
+          if (x >= mx && x < w - mx && y >= my && y < h - my) {
+            for (let i = 0; i < 64; i += stride)
+              sum += map[p + offsets[i]] - map[p + offsets[i + 1]];
+          } else {
+            visible = 0;
+            for (let i = 0; i < 64; i += stride) {
+              if (!inFrame(x, y, dx[i >> 1], dy[i >> 1])) continue;
+              sum += map[p + offsets[i]] - map[p + offsets[i + 1]];
+              visible++;
+            }
+            if (visible < count * 0.4) continue;
+          }
           const q =
-            (sum * stride) / 64 -
+            sum / visible -
+            0.24 * (1 - visible / count) -
             Math.min(0.09, 0.002 * Math.hypot(x - shape.x, y - shape.y)) -
-            0.15 * Math.abs(scale - shape.scale) -
+            (visible === count ? 0.15 : 1.1) * Math.abs(scale - shape.scale) -
             0.05 * Math.abs(angle - shape.angle);
-          if (q > score) {
+          if (q > score && q >= 0.34 && !alreadyPresent(x, y)) {
             score = q;
             best = { x, y, scale, angle };
           }
@@ -208,28 +272,15 @@ function objectTracker(w, h) {
     }
     refine(step + 1, 0.16, 0.09, 0.15);
     if (score < 0.4) return null;
-    refine(2, 0.09, 0.04, 0.07);
+    const size = Math.max(rx, ry) * best.scale;
+    refine(
+      Math.max(2, Math.ceil(size * 0.09)),
+      Math.min(0.09, 2.6 / size),
+      0.04,
+      0.07,
+    );
     if (score < 0.34) return null;
     const { x, y, scale, angle } = best;
-    // Do not reacquire a different object already sitting on the desk.
-    const ax = x - panX,
-      ay = y - panY;
-    if (Math.hypot((ax - shape.startX) / rx, (ay - shape.startY) / ry) > 1.35) {
-      let same = 0;
-      for (const [u, v] of rays) {
-        const i = ax + Math.round(0.38 * rx * u),
-          j = ay + Math.round(0.38 * ry * v);
-        if (
-          i >= 0 &&
-          i < w &&
-          j >= 0 &&
-          j < h &&
-          (shape.reference[i + j * w] - bg) * gain > 0.55
-        )
-          same++;
-      }
-      if (same >= 20) return null;
-    }
     Object.assign(shape, best);
     return {
       x: x + 0.5,

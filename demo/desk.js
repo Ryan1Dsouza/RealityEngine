@@ -8,7 +8,8 @@ let stream = null,
   pending = false,
   tracking = false,
   valid = false,
-  pos = [0, 0];
+  pos = [0, 0],
+  controlInset = 0;
 
 // Paint the preview first, then measure that exact image. The preview, tap,
 // tracking box and drawing share one 4:3 coordinate system.
@@ -174,7 +175,11 @@ function follow(match, fresh = false) {
   const { panX = 0, panY = 0 } = match;
   const x = (dotX - panX) / w,
     y = (dotY - panY) / h;
-  if (fresh) target.dataset.mode = match.rx ? "outline" : "detail";
+  if (fresh) {
+    target.dataset.mode = match.rx ? "outline" : "detail";
+    // Keep the travel range fixed from the tap, even if the case rotates.
+    controlInset = Math.min(0.32, (match.rx || 0) / w);
+  }
   target.style.left = (dotX / w) * 100 + "%";
   target.style.top = (dotY / h) * 100 + "%";
   target.style.transform = match.rx
