@@ -14,24 +14,24 @@ import kotlin.math.roundToInt
 
 // One notification fits the default ATT payload. Both tips and the two
 // palm landmarks preserve the same calibration and pinch maths as Wi-Fi.
-internal fun encodeHand(frame: Observation): ByteArray {
+internal fun encodeHand(frame: Observation, turns: Int, paused: Boolean): ByteArray {
     val data = ByteBuffer.allocate(20)
-    val hand = frame.hand
+    val hand = if (paused) null else frame.hand
     data.putShort(frame.t.toShort())
     data.put(when (hand?.optString("side")) {
         null -> 0
         "Left" -> 1
         else -> 2
     }.toByte())
-    data.put((frame.width * 100.0 / frame.height).roundToInt().coerceIn(1,255).toByte())
+    val ratio = frame.width.toDouble() / frame.height
+    data.put((if (turns % 2 == 0) ratio * 100 else 100 / ratio).roundToInt().coerceIn(1,255).toByte())
     if (hand != null) {
         val joints = hand.getJSONArray("points")
         for (index in intArrayOf(4, 8, 5, 17)) {
             val xy = joints.getJSONArray(index)
-            for (axis in 0..1) {
-                val n = (xy.getDouble(axis) * 20000).roundToInt()
-                data.putShort(n.coerceIn(-30000,30000).toShort())
-            }
+            val (x, y) = turnPoint(xy.getDouble(0), xy.getDouble(1), turns)
+            data.putShort((x * 20000).roundToInt().coerceIn(-30000, 30000).toShort())
+            data.putShort((y * 20000).roundToInt().coerceIn(-30000, 30000).toShort())
         }
     }
     return data.array()

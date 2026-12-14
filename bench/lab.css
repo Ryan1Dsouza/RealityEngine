@@ -954,7 +954,7 @@ h3 {
   background: #142b31;
   border: 1px solid #405960;
 }
-#welcome .copy #phoneStart {
+#welcome .copy :is(#phoneStart, #computerStart) {
   background: #98edcb;
   color: #102b2a;
   font-weight: 700;
@@ -1054,4 +1054,25 @@ h3 {
 }
 .pairCopy button:disabled {
   opacity: 0.5;
+}
+
+#welcome .copy .start button {
+  flex: 1;
+}
+#welcome .copy #inspectMouse {
+  float: right;
+  background: none;
+  border: none;
+  min-height: 0;
+  padding: 0 1px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #aff3dd;
+}
+#welcome .copy .start {
+  margin: 14px 0 12px;
+}
+#welcome .copy #computerStart {
+  background: #cde2f6;
 }

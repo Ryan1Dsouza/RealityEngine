@@ -4,6 +4,8 @@ import base64
 import hashlib
 import os
 import threading
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from functools import partial
 from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
@@ -108,7 +110,12 @@ def exercise(browser, address):
         LabNative.onmessage=e=>{packets.push(JSON.parse(e.data));receive(e)};
     }""")
     page.locator("#hands").click()
-    page.wait_for_function("packets.filter(f=>f.seq).length>=5")
+    page.wait_for_function(
+        "packets.filter(f=>f.seq).length>=5 || packets.some(f=>f.error)"
+    )
+    assert not page.evaluate("packets.some(f=>f.error)"), page.evaluate(
+        "packets.at(-1)"
+    )
     page.locator("#exitCal").click()
     assert not errors, errors
     assert all(r.startswith((address, "data:")) for r in requests), requests
@@ -123,15 +130,24 @@ def main():
     with (
         ThreadingHTTPServer(("127.0.0.1", 0), handler) as server,
         sync_playwright() as p,
+        TemporaryDirectory() as directory,
     ):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            # Chrome's default synthetic camera can close mid-stream on Windows.
+            # Loop a blank Y4M clip through the native capture pipeline instead.
+            clip = Path(directory) / "blank.y4m"
+            clip.write_bytes(
+                b"YUV4MPEG2 W640 H480 F30:1 Ip A1:1 C420jpeg\n"
+                + (b"FRAME\n" + bytes([128]) * (640 * 480 * 3 // 2)) * 5
+            )
             browser = p.chromium.launch(
                 channel=os.getenv("BROWSER_CHANNEL", "chrome"),
                 args=[
                     "--enable-unsafe-swiftshader",
                     "--use-fake-device-for-media-stream",
+                    "--use-file-for-fake-video-capture=" + str(clip),
                     "--use-fake-ui-for-media-stream",
                 ],
             )

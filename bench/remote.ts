@@ -1,6 +1,7 @@
-import { steadyPoint } from "./precision.ts";
-import { Grip } from "./engine.ts";
-import { skeleton } from "./input.ts";
+import { handAxes } from "./mount.ts";
+import { steadyPoint, PinchAnchor } from "./precision.ts";
+import { CameraGrip } from "./engine.ts";
+import { skeleton, pinchCue } from "./input.ts";
 import { $, dist, type P } from "./scene.ts";
 import type { PhonePacket } from "./phone.ts";
 
@@ -44,8 +45,11 @@ function mapPoint(p: P, [a, b, c, d]: P[]): P {
 }
 function validCorners(c: P[]) {
   const edges = c.map((p, i) => sub(c[(i + 1) % 4], p));
+  const direction = Math.sign(cross(edges[0], edges[1]));
   return edges.every(
-    (e, i) => Math.hypot(...e) > 0.18 && cross(e, edges[(i + 1) % 4]) > 0.055,
+    (e, i) =>
+      Math.hypot(...e) > 0.18 &&
+      direction * cross(e, edges[(i + 1) % 4]) > 0.055,
   );
 }
 function handSample(hand: Hand, w: number, h: number) {
@@ -87,18 +91,16 @@ function handSample(hand: Hand, w: number, h: number) {
     pts,
     span,
     u: [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2] as P,
-    pinch: pixels(4, 8) / span,
-    roll:
-      (Math.atan2((pts[17][1] - pts[5][1]) * h, (pts[17][0] - pts[5][0]) * w) *
-        180) /
-      Math.PI,
+    pinch:
+      pixels(4, 8) / Math.max(span, Math.min(span * 1.23, pixels(0, 9) * 0.88)),
     tilt: Math.atan2((pts[17][2] - pts[5][2]) * w, span),
   };
 }
 export function remoteHands(ui: Hooks) {
   const studio = $("studio"),
-    grip = new Grip(235, 0.32, 46),
-    assist = new Grip(235, 0.32, 46);
+    grip = new CameraGrip(),
+    anchor = new PinchAnchor(),
+    assist = new CameraGrip();
   let active = false,
     quad: P[] = [],
     samples: P[] = [],
@@ -116,11 +118,10 @@ export function remoteHands(ui: Hooks) {
     paused = true;
   let missingAt: number | null = null;
   let stableRoll: number | null = null;
-  let grabOrigin: P | null = null,
-    grabOffset: P = [0, 0],
-    stableHeight = 42;
+  let stableHeight = 42;
   function resetGrip() {
-    missingAt = stableRoll = grabOrigin = null;
+    missingAt = stableRoll = null;
+    anchor.reset();
     stableHeight = 42;
     ui.cancel();
     grip.reset();
@@ -136,12 +137,13 @@ export function remoteHands(ui: Hooks) {
     $("calTitle").textContent =
       "Pinch at the " + c + " (" + (quad.length + 1) + "/4)";
     $("calHint").textContent =
-      "Move to that corner of your reach. Pause, touch thumb to index finger, then open.";
+      "Reach toward that corner. Hold still, pinch your thumb and index finger, then open.";
     $("calMark").style.left = ["23%", "77%", "77%", "23%"][quad.length];
     $("calMark").style.top = ["32%", "32%", "75%", "75%"][quad.length];
   }
   function calibrate() {
     resetGrip();
+    grip.learnAgain();
     quad = [];
     sourceTime = last = 0;
     if (active) {
@@ -230,7 +232,7 @@ export function remoteHands(ui: Hooks) {
     primary = hand.side;
     paused = false;
     studio.dataset.hands = String(hands.length);
-    const event = grip.update(t, hand.pinch);
+    const event = grip.sample(t, hand.pinch, quad.length < 4);
     if (event === "cancel") {
       resetGrip();
       return;
@@ -303,19 +305,9 @@ export function remoteHands(ui: Hooks) {
     if (event === "grab") {
       originSpan = hand.span;
       stableHeight = 42;
-      grabOrigin = point;
-      // The fingertips move inward while pinching. Anchor the grab to the
-      // last open-hand cursor and blend out the offset as travel increases.
-      grabOffset =
-        hover && dist(hover, point) < 55 ? sub(hover, point) : [0, 0];
+      anchor.grab(point, hover);
     }
-    const correction = grabOrigin
-      ? Math.max(0, 1 - dist(grabOrigin, point) / 65)
-      : 0;
-    const cursor: P = [
-      point[0] + grabOffset[0] * correction,
-      point[1] + grabOffset[1] * correction,
-    ];
+    const cursor = anchor.at(point);
     const height = bound(
       (hand.span / Math.max(1, originSpan) - 1) * 210 + 42,
       18,
@@ -323,8 +315,17 @@ export function remoteHands(ui: Hooks) {
     );
     if (Math.abs(height - stableHeight) > 2)
       stableHeight += (height - stableHeight) * 0.4;
-    stableRoll ??= hand.roll;
-    const turn = ((hand.roll - stableRoll + 540) % 360) - 180;
+    const align = handAxes(quad, w, h);
+    const aligned = align(hand.pts, hand.u);
+    const roll =
+      (Math.atan2(
+        (aligned[17][1] - aligned[5][1]) * h,
+        (aligned[17][0] - aligned[5][0]) * w,
+      ) *
+        180) /
+      Math.PI;
+    stableRoll ??= roll;
+    const turn = ((roll - stableRoll + 540) % 360) - 180;
     stableRoll =
       ((stableRoll + turn * (Math.abs(turn) > 18 ? 0.78 : 0.24) + 540) % 360) -
       180;
@@ -339,7 +340,7 @@ export function remoteHands(ui: Hooks) {
       held = cursor;
     } else if (event === "release") {
       ui.end(held ?? point, true);
-      grabOrigin = null;
+      anchor.reset();
       hover = point;
       held = null;
       if (!active) return;
@@ -357,7 +358,7 @@ export function remoteHands(ui: Hooks) {
     if (other)
       skeleton(
         ui.ctx,
-        other.pts,
+        align(other.pts, other.u),
         other.u,
         mapPoint(other.u, quad),
         w,
@@ -367,7 +368,7 @@ export function remoteHands(ui: Hooks) {
       );
     skeleton(
       ui.ctx,
-      hand.pts,
+      aligned,
       hand.u,
       aim,
       w,
@@ -376,6 +377,7 @@ export function remoteHands(ui: Hooks) {
       grip.phase === "held" ? 0.55 : 0.72,
       p.compact,
     );
+    pinchCue(ui.ctx, aim, grip.phase === "held", hand.pinch);
     $("tracking").textContent =
       grip.phase === "held"
         ? peerPos

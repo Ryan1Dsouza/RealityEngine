@@ -70,7 +70,7 @@ export function solve(c: Circuit): Result {
 
 export class Grip {
   private gapLimit: number;
-  private pinchLimit: number;
+  protected pinchLimit: number;
   private dwell: number;
   constructor(gapLimit = 150, pinchLimit = 0.26, dwell = 60) {
     this.gapLimit = gapLimit;
@@ -111,5 +111,32 @@ export class Grip {
       }
     }
     return cancel ? "cancel" : null;
+  }
+}
+
+// Learn a comfortable closing distance during setup. Keep an independent
+// opening threshold so a slightly loose grip does not drop the wire.
+export class CameraGrip extends Grip {
+  private closest = Infinity;
+  constructor(gap = 235) {
+    super(gap, 0.395, 32);
+  }
+  learnAgain() {
+    this.pinchLimit = 0.395;
+    this.closest = Infinity;
+    this.reset();
+  }
+  sample(t: number, ratio: number, learning = false) {
+    const event = this.update(t, ratio);
+    if (learning) {
+      if (event === "grab") this.closest = ratio;
+      if (this.phase === "held") this.closest = Math.min(this.closest, ratio);
+      if (event === "release" && Number.isFinite(this.closest))
+        this.pinchLimit = Math.min(
+          0.395,
+          Math.max(0.325, this.closest + 0.105),
+        );
+    }
+    return event;
   }
 }

@@ -2,13 +2,15 @@
 
 Build a circuit with your hands in front of a camera. Grab a virtual breadboard, add components, wire the pins and see what lights up. Switch to touch or mouse at any time.
 
-**[Open the studio](https://realityengine-studio.vercel.app/)** · [Android test build](https://github.com/Ryan1Dsouza/RealityEngine/releases/tag/v0.3.0)
+**[Open the studio](https://realityengine-studio.vercel.app/)** · [Android test build](https://github.com/Ryan1Dsouza/RealityEngine/releases/tag/v0.4.0)
 
 ![A three-LED traffic light running on the virtual breadboard](evidence/projects-traffic.png)
 
 ## Look inside the breadboard
 
-Open **Use phone camera** on your laptop and scan the QR code. After calibration, move an open hand sideways to orbit the bench and up to raise the board's cover. The exposed copper strips show why the blue GND wire on A6 misses the LED's return lead on E5.
+On the laptop, choose **Computer camera** for the webcam or **Use phone camera** to pair a phone. For the webcam, show an open palm, try a pinch and set the top left and bottom right of your reach. A gold ring means the pinch registered.
+
+Move an open hand sideways to look around and up to raise the cover. The exposed copper strips show why the blue GND wire on A6 misses the LED's return lead on E5.
 
 Choose **Back to wiring**, switch the power off, and move the GND wire to A5. Power the circuit and check the meter. **Inspect in 3D** reopens the same circuit with its connections visible. The mouse and touchscreen can also move the view.
 
@@ -35,10 +37,10 @@ Open **Blink an LED** for a simpler circuit. **Edit program** lets you switch pi
 
 ## Use your phone with a laptop
 
-Choose **Use phone camera** on the laptop. Set the phone down with the rear camera facing your hand.
+Choose **Use phone camera** on the laptop. Aim the rear camera at your hand. Allow motion access if prompted. For an overhead phone, point your fingers toward the laptop and hold still briefly. Keep the phone steady while wiring. If you move the stand, use **Recalibrate** in the browser or reconnect the Bluetooth controller. If sensors are unavailable, set the four corners with the phone in position. The browser also has **Rotate** and **Mirror** controls.
 
 - **Wi-Fi** is the quickest setup. Join the same network, scan the code and tap **Start camera**. The browser sends hand positions over WebRTC. Choose two hands on the phone for two-handed rotation.
-- **Bluetooth** uses one hand. Open the studio in Chrome or Edge on a laptop with Bluetooth. Select **Bluetooth**, install the [Android test APK](https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.3.0/RealityEngine-0.3.0.apk) and open **Bluetooth controller**. Tap **Start Bluetooth**. On the laptop choose **Find phone** and select your phone. Tap **Start camera** on Android. This requires a phone that supports Bluetooth LE advertising.
+- **Bluetooth** uses one hand. Open the studio in Chrome or Edge on a laptop with Bluetooth. Select **Bluetooth**, install the [Android test APK](https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.4.0/RealityEngine-0.4.0.apk) and open **Bluetooth controller**. Tap **Start Bluetooth**. On the laptop choose **Find phone** and select your phone. Tap **Start camera** on Android. This requires a phone that supports Bluetooth LE advertising.
 
 Follow the four corners on the laptop. At each corner, pause with your fingers apart, then pinch your thumb and index finger together and release. To move a wire, pinch and release over the wire, point at a socket and pinch again. **Unlink** ends the session.
 

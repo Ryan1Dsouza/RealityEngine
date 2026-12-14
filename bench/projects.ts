@@ -60,9 +60,9 @@ export function projects(
   ).LabNative;
   if (!$("pairPhone") && native) {
     $("phoneStart").textContent = "Bluetooth controller";
-    $("inspectMouse").textContent = "Try on this phone";
-    $("availability").textContent =
-      "Use Bluetooth to control the lab on your laptop.";
+    $("computerStart").textContent = "Front camera";
+    $("inspectMouse").textContent = "Use touch";
+    $("availability").textContent = "Bluetooth connects to a laptop.";
   }
   $("phoneStart").onclick = () => {
     if (!$("pairPhone") && native) {
@@ -73,6 +73,10 @@ export function projects(
     ($("pairPhone") ?? $("handMode")).click();
   };
 
+  $("computerStart").onclick = () => {
+    openBench(true);
+    action("handMode");
+  };
   $("inspectMouse").onclick = () => openBench(true);
   function read(): Saved[] {
     try {

@@ -173,7 +173,7 @@ function createBrowserPort() {
                 side: result.handedness[0]?.[0]?.categoryName || "Unknown",
               }
             : null;
-        const lostSinceLast = !hand || tMs - last > 150;
+        const lostSinceLast = !hand || tMs - last > 230;
         last = tMs;
         waiting = ++seq;
         send({

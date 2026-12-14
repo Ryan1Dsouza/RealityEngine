@@ -11,8 +11,8 @@ android {
         applicationId = "dev.realityengine.lab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -44,6 +44,7 @@ val verifyLabAssets = tasks.register("verifyLabAssets") {
 tasks.named("preBuild") { dependsOn(verifyLabAssets) }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.camera:camera-core:1.4.2")

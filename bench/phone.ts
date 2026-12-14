@@ -1,3 +1,4 @@
+import { Mount, orientHand } from "./mount.ts";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 
 type Hand = { points: [number, number, number][]; side: string };
@@ -133,35 +134,44 @@ function drawHands(ctx: CanvasRenderingContext2D, hands: Hand[]) {
   }
 }
 
-// A sustained change in the direction of gravity suggests the stand was moved.
-// Devices that suppress motion events still have the manual Recalibrate button.
-function watchStand(signal: AbortSignal, moved: () => void) {
-  let baseline: number[] | undefined,
-    since = 0;
+function displayTurn() {
+  return (
+    Math.round((screen.orientation?.angle ?? window.orientation ?? 0) / 90) & 3
+  );
+}
+
+function watchMount(signal: AbortSignal, mount: Mount) {
+  // Prefer the tilt angles when available. Browsers differ in the sign
+  // of acceleration including gravity. Permission support is not a sign flag.
+  let gravity: number[] | undefined,
+    seen = -Infinity,
+    rate = 0;
+  window.addEventListener(
+    "deviceorientation",
+    (e) => {
+      if (e.beta == null || e.gamma == null) return;
+      const b = (e.beta * Math.PI) / 180,
+        g = (e.gamma * Math.PI) / 180;
+      gravity = [
+        -9.81 * Math.cos(b) * Math.sin(g),
+        9.81 * Math.sin(b),
+        9.81 * Math.cos(b) * Math.cos(g),
+      ];
+      seen = performance.now();
+      mount.motion(gravity[0], gravity[1], gravity[2], rate, seen);
+    },
+    { signal },
+  );
   window.addEventListener(
     "devicemotion",
     (e) => {
-      const g = e.accelerationIncludingGravity;
-      if (!g || g.x === null || g.y === null || g.z === null) return;
-      const length = Math.hypot(g.x, g.y, g.z);
-      if (length < 8 || length > 11) return;
-      const current = [g.x / length, g.y / length, g.z / length];
-      baseline ??= current;
-      const cosine = baseline.reduce(
-        (total, n, i) => total + n * current[i],
-        0,
-      );
-      if (cosine > 0.985) {
-        since = 0;
-        return;
-      }
-      const now = performance.now();
-      since ||= now;
-      if (now - since > 450) {
-        baseline = current;
-        since = 0;
-        moved();
-      }
+      const g = e.accelerationIncludingGravity,
+        now = performance.now();
+      rate = e.rotationRate?.alpha ?? 0;
+      if (gravity && now - seen < 300)
+        mount.motion(gravity[0], gravity[1], gravity[2], rate, now);
+      else if (g && g.x != null && g.y != null && g.z != null)
+        mount.motion(g.x, g.y, g.z, rate, now);
     },
     { signal },
   );
@@ -202,6 +212,10 @@ export function phone(send: (packet: PhonePacket) => void) {
     live = false;
   let numHands = 1,
     roundTrip: number | undefined;
+  let mount = new Mount(),
+    autoTurn = 0,
+    overhead = false,
+    learning = false;
   let front = false,
     mirrored = false,
     turns = 0,
@@ -213,8 +227,10 @@ export function phone(send: (packet: PhonePacket) => void) {
   }
   function describe() {
     lens.textContent =
-      (front ? "Selfie camera" : "Rear camera") +
-      (turns ? " · " + turns * 90 + "°" : "");
+      (front ? "Selfie camera" : overhead ? "Overhead" : "Rear camera") +
+      ((turns + autoTurn) % 4
+        ? " · " + ((turns + autoTurn) % 4) * 90 + "°"
+        : "");
     element("mirrorCamera").setAttribute("aria-pressed", String(mirrored));
     if (!session)
       tell(
@@ -346,9 +362,7 @@ export function phone(send: (packet: PhonePacket) => void) {
       model = await loadModel(numHands, "GPU");
     }
     if (signal.aborted) return model.close();
-    watchStand(signal, () =>
-      recalibrate("The phone moved. Recalibrate on the laptop."),
-    );
+
     resetButton.disabled = false;
     live = true;
     count.hidden = false;
@@ -375,32 +389,10 @@ export function phone(send: (packet: PhonePacket) => void) {
         );
         const w = Math.round(video.videoWidth * scale),
           h = Math.round(video.videoHeight * scale);
-        const width = turns % 2 ? h : w,
-          height = turns % 2 ? w : h;
-        if (
-          canvas.width !== width ||
-          canvas.height !== height ||
-          count.textContent === ""
-        ) {
-          canvas.width = width;
-          canvas.height = height;
-          recalibrate();
-        }
         const startTime = performance.now();
-        // For an untransformed camera, pass the frame straight to MediaPipe.
-        const direct = !mirrored && turns === 0;
-        function preview() {
-          ctx.save();
-          ctx.translate(width / 2, height / 2);
-          if (mirrored) ctx.scale(-1, 1);
-          ctx.rotate((turns * Math.PI) / 2);
-          ctx.drawImage(video, -w / 2, -h / 2, w, h);
-          ctx.restore();
-        }
-        if (!direct) preview();
         let result;
         try {
-          result = model.detectForVideo(direct ? video : canvas, startTime);
+          result = model.detectForVideo(video, startTime);
         } catch (error) {
           if (gpu) throw error;
           gpu = true;
@@ -424,7 +416,39 @@ export function phone(send: (packet: PhonePacket) => void) {
               hand.points.length === 21 &&
               hand.points.every((p) => p.every(Number.isFinite)),
           );
-        transmit(hands, false, startTime);
+        const pose = mount.frame(
+          displayTurn(),
+          hands[0]?.points,
+          w / h,
+          startTime,
+        );
+        const rotation = (turns + pose.turns) & 3;
+        const width = rotation % 2 ? h : w,
+          height = rotation % 2 ? w : h;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        if (count.textContent === "") recalibrate();
+        if (
+          autoTurn !== pose.turns ||
+          overhead !== (mount.mode === "overhead")
+        ) {
+          autoTurn = pose.turns;
+          overhead = mount.mode === "overhead";
+          describe();
+        }
+        if (learning !== pose.learning) {
+          learning = pose.learning;
+          tell(
+            learning
+              ? "Point your open fingers toward the laptop. Hold still."
+              : "Follow the prompts on your laptop.",
+          );
+        }
+        for (const hand of hands)
+          hand.points = orientHand(hand.points, rotation, mirrored, w / h);
+        transmit(pose.paused ? [] : hands, false, startTime);
         frames++;
         const now = performance.now();
         processing += now - startTime;
@@ -440,7 +464,12 @@ export function phone(send: (packet: PhonePacket) => void) {
           statsStart = now;
           frames = processing = 0;
         }
-        if (direct) preview();
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        if (mirrored) ctx.scale(-1, 1);
+        ctx.rotate((rotation * Math.PI) / 2);
+        ctx.drawImage(video, -w / 2, -h / 2, w, h);
+        ctx.restore();
         drawHands(ctx, hands);
         const text =
           (hands.length === 1 ? "1 hand" : hands.length + " hands") + rate;
@@ -462,6 +491,18 @@ export function phone(send: (packet: PhonePacket) => void) {
     }
     session = new AbortController();
     const { signal } = session;
+    mount = new Mount();
+    autoTurn = 0;
+    overhead = learning = false;
+    describe();
+    if (!front) {
+      watchMount(signal, mount);
+      const api = window.DeviceMotionEvent as typeof DeviceMotionEvent & {
+        requestPermission?: () => Promise<string>;
+      };
+      // Request during the button press. Camera calibration works without it.
+      api?.requestPermission?.().catch(() => {});
+    }
     startButton.textContent = "Stop camera";
     startButton.dataset.on = "true";
     count.textContent = "";
@@ -512,7 +553,11 @@ export function phone(send: (packet: PhonePacket) => void) {
     describe();
     if (live) recalibrate();
   };
-  resetButton.onclick = () => recalibrate();
+  resetButton.onclick = () => {
+    mount.resetHeading();
+    learning = false;
+    recalibrate();
+  };
   element("disconnect").onclick = () => {
     close();
     location.replace("/");

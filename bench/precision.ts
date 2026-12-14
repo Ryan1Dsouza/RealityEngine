@@ -64,3 +64,28 @@ export class SocketLock {
     return this.current;
   }
 }
+
+// Grabbing often moves the midpoint of the two fingertips. Attach it to
+// the pre-pinch target, then shed the offset as the hand travels.
+export class PinchAnchor {
+  private start: P | null = null;
+  private offset: P = [0, 0];
+  reset() {
+    this.start = null;
+  }
+  grab(point: P, hover: P | null) {
+    this.start = point;
+    this.offset =
+      hover && distance(hover, point) < 64
+        ? [hover[0] - point[0], hover[1] - point[1]]
+        : [0, 0];
+  }
+  at(point: P): P {
+    if (!this.start) return point;
+    const remaining = Math.max(0, 1 - distance(this.start, point) / 70);
+    return [
+      point[0] + this.offset[0] * remaining,
+      point[1] + this.offset[1] * remaining,
+    ];
+  }
+}

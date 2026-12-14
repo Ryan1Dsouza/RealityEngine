@@ -1,6 +1,6 @@
-import { steadyPoint } from "./precision.ts";
+import { steadyPoint, PinchAnchor } from "./precision.ts";
 import { $, dist, type P } from "./scene.ts";
-import { Grip } from "./engine.ts";
+import { CameraGrip } from "./engine.ts";
 type Joint = [number, number, number];
 type Packet = {
   v: number;
@@ -101,10 +101,36 @@ export function skeleton(
   }
   ctx.restore();
 }
+
+export function pinchCue(
+  ctx: CanvasRenderingContext2D,
+  p: P,
+  held: boolean,
+  ratio: number,
+) {
+  if (!held && ratio > 0.63) return;
+  ctx.save();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = held ? "#ffd389" : "#9deed7";
+  ctx.beginPath();
+  ctx.arc(
+    p[0],
+    p[1],
+    17,
+    -Math.PI / 2,
+    -Math.PI / 2 +
+      Math.PI *
+        2 *
+        (held ? 1 : Math.min(0.95, Math.max(0.05, (0.65 - ratio) / 0.33))),
+  );
+  ctx.stroke();
+  ctx.restore();
+}
 export function startInput(ui: Hooks) {
   const bridge: Bridge | undefined = (window as any).LabNative;
   const send = (s: string) => bridge?.postMessage(s);
-  const grip = new Grip();
+  const grip = new CameraGrip();
+  const anchor = new PinchAnchor();
   let enabled = false,
     live = false,
     last = -1,
@@ -135,6 +161,7 @@ export function startInput(ui: Hooks) {
     lost = true;
     old = previous = press = release = null;
     grip.reset();
+    anchor.reset();
     side = "";
     samples = [];
   };
@@ -153,6 +180,7 @@ export function startInput(ui: Hooks) {
     send("START");
   }
   function calibrate() {
+    grip.learnAgain();
     live = practised = false;
     calStart = calEnd = null;
     $("cal").hidden = false;
@@ -196,11 +224,11 @@ export function startInput(ui: Hooks) {
     }
     dimensions = key;
     const precise = live && $("studio").classList.contains("seated");
-    if (precise && !lost && !p.hand && dt <= 0.15) {
+    if (precise && !lost && !p.hand && dt <= 0.22) {
       missingAt ??= t;
       if (t - missingAt < 100) return;
     }
-    if (p.lostSinceLast || dt > 0.15) reset();
+    if (p.lostSinceLast || dt > (precise ? 0.23 : 0.15)) reset();
     if (
       !p.hand ||
       !Array.isArray(p.hand.points) ||
@@ -222,12 +250,21 @@ export function startInput(ui: Hooks) {
     const length = (i: number, j: number) =>
       Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
     const palm = length(5, 17),
-      ratio = length(4, 8) / palm;
+      ratio =
+        length(4, 8) /
+        Math.max(palm, Math.min(palm * 1.23, length(0, 9) * 0.88));
     const u: P = [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2];
     if (
-      (side && side !== p.hand.side) ||
-      !pts.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1) ||
-      palm < 0.08 * Math.min(w, h) ||
+      (side &&
+        side !== p.hand.side &&
+        !(precise && old && dist(u, old) < 0.055)) ||
+      !pts.every(([x, y], i) => {
+        const margin = i === 4 || i === 8 ? 0.025 : 0.3;
+        return (
+          x >= -margin && x <= 1 + margin && y >= -margin && y <= 1 + margin
+        );
+      }) ||
+      palm < 0.058 * Math.min(w, h) ||
       u.some((v) => v < 0 || v > 1) ||
       (old && dist(u, old) > 0.32)
     ) {
@@ -260,7 +297,7 @@ export function startInput(ui: Hooks) {
         180) /
         Math.PI,
     );
-    const event = grip.update(t, ratio);
+    const event = grip.sample(t, ratio, !live);
     if (!live) {
       ui.ctx.clearRect(0, 0, 960, 540);
       set(
@@ -274,7 +311,7 @@ export function startInput(ui: Hooks) {
       if (grip.phase === "ready") {
         if (ratio >= 0.48) {
           samples.push({ t, u });
-          samples = samples.filter((s) => s.t >= t - 380);
+          samples = samples.filter((s) => s.t >= t - 300);
         }
         if (!practised) {
           hint(
@@ -302,7 +339,7 @@ export function startInput(ui: Hooks) {
         }
         if (
           samples.length < 3 ||
-          samples.at(-1)!.t - samples[0].t < 260 ||
+          samples.at(-1)!.t - samples[0].t < 160 ||
           t - samples.at(-1)!.t > 600 ||
           samples.some((s) => dist(s.u, samples.at(-1)!.u) > 0.07)
         ) {
@@ -363,23 +400,27 @@ export function startInput(ui: Hooks) {
     previous = q;
     if (grip.phase === "ready") ui.resume();
     if (event === "grab") {
-      ui.begin(press || q);
+      anchor.grab(q, press);
+      release = anchor.at(q);
+      ui.begin(release);
       press = null;
-      release = q;
     } else if (event === "release") {
       ui.end(release || q, true);
       release = null;
+      anchor.reset();
+      press = q;
       if (!enabled) return;
     } else if (grip.phase === "ready" && ratio >= 0.48) press = q;
-    else if (grip.phase === "held" && ratio < 0.48) release = q;
+    else if (grip.phase === "held" && ratio < 0.48) release = anchor.at(q);
     const pin =
-      precise && grip.phase === "ready" && ratio < 0.48 && press
+      grip.phase === "ready" && ratio < 0.48 && press
         ? press
-        : grip.phase === "held" && ratio >= 0.48 && release
+        : grip.phase === "held" && release
           ? release
           : q;
     ui.aim(pin, true, grip.phase === "held" && ratio < 0.48);
     skeleton(ui.ctx, pts, u, pin, w, h, palm);
+    pinchCue(ui.ctx, pin, grip.phase === "held", ratio);
     set(
       grip.phase === "blocked"
         ? "Open to arm"
@@ -404,7 +445,12 @@ export function startInput(ui: Hooks) {
     send("READY");
   }
   setInterval(() => {
-    if (enabled && !lost && performance.now() - received > 150) {
+    if (
+      enabled &&
+      !lost &&
+      performance.now() - received >
+        ($("studio").classList.contains("seated") ? 240 : 150)
+    ) {
       reset();
       set("Tracking paused");
     }
