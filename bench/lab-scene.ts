@@ -7,7 +7,12 @@ import { solve, strip, type Circuit, type Pair } from "./engine.ts";
 export type Inspection = { orbit: number; lift: number };
 
 export type Part = "led" | "resistor";
-export type BenchState = { c: Circuit; angle: number; reverse: boolean };
+export type BenchState = {
+  position?: P;
+  c: Circuit;
+  angle: number;
+  reverse: boolean;
+};
 export type Carry = {
   kind: Part | "wire" | "board";
   p: P;
@@ -46,7 +51,7 @@ const atHole = (h: string) => {
 export function labScene() {
   const canvas = $("labScene") as HTMLCanvasElement;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.35, devicePixelRatio || 1));
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -68,7 +73,7 @@ export function labScene() {
     near: 30,
     far: 1800,
   });
-  light.shadow.mapSize.set(1536, 1536);
+  light.shadow.mapSize.set(1024, 1024);
   light.shadow.normalBias = 0.7;
   light.shadow.bias = -0.0002;
   const fill = new T.DirectionalLight(0xc9eaff, 1.1);
@@ -243,7 +248,21 @@ export function labScene() {
   const cover = new T.Group(),
     contacts = new T.Group();
   board.add(cover, contacts);
-  const conductors = new Map<string, T.Group>();
+  // Instance the 16 rails and 80 sockets so inspection doesn't need a
+  // separate draw call and shadow pass for each contact.
+  const conductorRows: string[] = [];
+  const rails = new T.InstancedMesh(
+    new RoundedBoxGeometry(160.16, 13, 5, 2, 1.7),
+    mat(0xffffff),
+    16,
+  );
+  const clips = new T.InstancedMesh(
+    new RoundedBoxGeometry(9, 10, 7, 1, 1),
+    mat(0xffffff),
+    80,
+  );
+  contacts.add(rails, clips);
+  rails.receiveShadow = clips.receiveShadow = true;
   for (const [first, last] of [
     ["A", "E"],
     ["F", "J"],
@@ -251,22 +270,16 @@ export function labScene() {
     for (let row = 1; row <= 8; row++) {
       const a = atHole(first + row),
         b = atHole(last + row);
-      const rowGroup = new T.Group();
-      contacts.add(rowGroup);
-      box(
-        rowGroup,
-        (a.x + b.x) / 2,
-        a.y,
-        12,
-        b.x - a.x + 16,
-        13,
-        5,
-        copper,
-        1.7,
+      const i = conductorRows.push(strip(first + row)) - 1;
+      rails.setMatrixAt(
+        i,
+        new T.Matrix4().makeTranslation((a.x + b.x) / 2, a.y, 12),
       );
-      conductors.set(strip(first + row), rowGroup);
-      for (let x = a.x; x < b.x + 1; x += (b.x - a.x) / 4)
-        box(rowGroup, x, a.y, 17, 9, 10, 7, copper, 1);
+      for (let j = 0; j < 5; j++)
+        clips.setMatrixAt(
+          i * 5 + j,
+          new T.Matrix4().makeTranslation(a.x + ((b.x - a.x) * j) / 4, a.y, 17),
+        );
       const edge = first === "A" ? a.x - 24 : b.x + 24;
       label(contacts, String(row), edge, a.y, 15, 16, "#192a30");
     }
@@ -395,18 +408,50 @@ export function labScene() {
     terminals[h]?.clone() ?? cover.localToWorld(atHole(h));
   const grip = (k: Part) =>
     project(part[k].localToWorld(new V(0, 0, k === "led" ? 42 : 18)));
+  let lastRows = "";
+  const arcs = new Map<T.Group, T.CubicBezierCurve3>();
+  const projections = new Map<string, P>();
+  const cables = new Map<string, P[]>();
+  function cableAt(p: P) {
+    let best = 16,
+      hit: { from: string; anchor: P } | undefined;
+    for (const [from, points] of cables) {
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1],
+          dx = points[i][0] - x,
+          dy = points[i][1] - y;
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy || 1),
+          ),
+        );
+        const anchor: P = [x + t * dx, y + t * dy];
+        const d = Math.hypot(p[0] - anchor[0], p[1] - anchor[1]);
+        if (d < best) {
+          best = d;
+          hit = { from, anchor };
+        }
+      }
+    }
+    return hit;
+  }
   function wire(group: T.Group, a: T.Vector3, b: T.Vector3, color: number) {
     group.visible = true;
     const bow = Math.min(110, Math.max(45, a.distanceTo(b) * 0.39));
     const tipA = a.clone().add(new V(0, 0, 14)),
       tipB = b.clone().add(new V(0, 0, 14));
+    const previous = arcs.get(group);
+    if (previous?.v0.equals(tipA) && previous.v3.equals(tipB)) return;
     const arc = new T.CubicBezierCurve3(
       tipA,
       tipA.clone().add(new V(0, -120, bow * 0.84)),
       tipB.clone().add(new V(0, -35, bow * 0.83)),
       tipB,
     );
-    const geometry = new T.TubeGeometry(arc, 30, 3.9, 9, false);
+    arcs.set(group, arc);
+    const geometry = new T.TubeGeometry(arc, 20, 3.9, 8, false);
     if (!group.children.length) {
       mesh(group, geometry, mat(color), 0, 0, 0);
       for (let i = 0; i < 2; i++) cylinder(group, 0, 0, 0, 6, 15, backing);
@@ -451,24 +496,29 @@ export function labScene() {
         ?.find((h) => h !== "+");
       const returnStrip = c.led?.[1] && strip(c.led[1]);
       const groundStrip = ground && strip(ground);
-      for (const [row, group] of conductors) {
-        const material = mat(
-          row === groundStrip
-            ? 0x3e9bff
-            : row === returnStrip && row !== groundStrip
-              ? 0xf8b146
-              : positive && row === strip(positive)
-                ? 0xe95a4b
-                : copper,
-        );
-        // Highlight the five corresponding spring contacts as well as the rail.
-        for (const contact of group.children)
-          (contact as T.Mesh).material = material;
+      const key = [groundStrip, returnStrip, positive].join("/");
+      if (key !== lastRows) {
+        lastRows = key;
+        conductorRows.forEach((row, i) => {
+          let color = copper;
+          if (row === groundStrip) color = 0x3e9bff;
+          else if (row === returnStrip) color = 0xf8b146;
+          else if (positive && row === strip(positive)) color = 0xe95a4b;
+          const shade = new T.Color(color);
+          rails.setColorAt(i, shade);
+          for (let j = 0; j < 5; j++) clips.setColorAt(i * 5 + j, shade);
+        });
+        rails.instanceColor!.needsUpdate =
+          clips.instanceColor!.needsUpdate = true;
       }
     }
-    board.position.copy(
-      holdingBoard ? unproject(drag.p, drag.height) : new V(),
-    );
+    const centre = holdingBoard ? drag.p : state.position;
+    board.position.set(0, 0, 0);
+    if (centre && !inspection) {
+      const height = holdingBoard ? drag.height : 0;
+      board.position.copy(unproject(centre, height + Z));
+      board.position.z = height;
+    }
     board.rotation.set(
       holdingBoard ? 0.12 : 0,
       0,
@@ -551,12 +601,23 @@ export function labScene() {
         );
       }
     });
+    if (!inspection && !drag) {
+      projections.clear();
+      cables.clear();
+      for (const h of [...holes, "+", "-"]) projections.set(h, project(end(h)));
+      plugs.forEach((plug, i) => {
+        const arc = arcs.get(plug);
+        if (arc && plug.visible)
+          cables.set(i === 0 ? "+" : "-", arc.getPoints(24).map(project));
+      });
+    }
     renderer.render(scene, camera);
   }
   return {
     draw,
     grip,
-    socket: (h: string) => project(end(h)),
+    cableAt,
+    socket: (h: string) => projections.get(h) ?? project(end(h)),
     centre: () => project(board.localToWorld(new V(0, 0, Z))),
   };
 }

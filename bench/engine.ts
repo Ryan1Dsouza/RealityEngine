@@ -69,6 +69,14 @@ export function solve(c: Circuit): Result {
 }
 
 export class Grip {
+  private gapLimit: number;
+  private pinchLimit: number;
+  private dwell: number;
+  constructor(gapLimit = 150, pinchLimit = 0.26, dwell = 60) {
+    this.gapLimit = gapLimit;
+    this.pinchLimit = pinchLimit;
+    this.dwell = dwell;
+  }
   phase: "blocked" | "ready" | "held" = "blocked";
   last = -Infinity;
   since: number | null = null;
@@ -83,15 +91,17 @@ export class Grip {
   ): "grab" | "release" | "cancel" | null {
     if (!Number.isFinite(t) || t <= this.last) return null;
     const lost = ratio === null || !Number.isFinite(ratio) || ratio < 0;
-    const cancel = (lost || t - this.last > 150) && this.phase === "held";
-    if (lost || t - this.last > 150) this.reset();
+    const cancel =
+      (lost || t - this.last > this.gapLimit) && this.phase === "held";
+    if (lost || t - this.last > this.gapLimit) this.reset();
     this.last = t;
     if (!lost && ratio !== null) {
-      const ok = this.phase === "ready" ? ratio <= 0.26 : ratio >= 0.48;
+      const ok =
+        this.phase === "ready" ? ratio <= this.pinchLimit : ratio >= 0.48;
       if (!ok) this.since = null;
       else {
         this.since ??= t;
-        if (t - this.since >= (this.phase === "blocked" ? 120 : 60)) {
+        if (t - this.since >= (this.phase === "blocked" ? 120 : this.dwell)) {
           this.since = null;
           const before = this.phase;
           this.phase = before === "ready" ? "held" : "ready";

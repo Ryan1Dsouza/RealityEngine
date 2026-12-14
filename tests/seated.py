@@ -109,7 +109,7 @@ with sync_playwright() as pw:
     assert left < -0.6 and float(read()["labOrbit"]) > 0.6
     click("inspectLab")
     click("runProject")
-    drag((166, 253), (294, 272), "wire")
+    drag((226, 294), (294, 272), "wire")
     click("runProject")
     assert read()["labResult"] == "lit" and read()["labCurrent"] == "9.09"
     click("inspectLab")

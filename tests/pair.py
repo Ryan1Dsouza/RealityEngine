@@ -55,7 +55,7 @@ class Signal(LocalFiles):
 OBSERVATIONS = """
 export const FilesetResolver={forVisionTasks:async()=>({})};
 export const HandLandmarker={createFromOptions:async(_,options)=>{
-  if(options.numHands!==2)throw Error('Two-hand model not requested');
+  window.maxHands=options.numHands;
   window.poses=[];window.samples=0;
   return {
     close(){},
@@ -294,7 +294,16 @@ def inspect_circuit(project, cam):
     expect(project.page.locator("#inspectLab")).to_have_text("Inspect in 3D")
     cam.drag(project.point("runProject"), project.point("runProject"))
     project.state(lab_result="off")
-    cam.drag((166, 253), (294, 272))
+    wire = (226, 294)
+    socket = (294, 272)
+    cam.pose(wire, move=600)
+    cam.pose(wire, True)
+    cam.pose(wire)
+    project.state(lab_mode="selected", lab_held="wire")
+    cam.pose(socket, move=420)
+    project.state(lab_target="A5")
+    cam.pose(socket, True)
+    cam.pose(socket)
     project.state(lab_wires="+,A2|-,A5")
     cam.drag(project.point("runProject"), project.point("runProject"))
     project.state(lab_result="lit", lab_current="9.09")
@@ -351,8 +360,11 @@ def exercise(browser, base, server=None, seated=False, inspection=False):
         address = link.evaluate("a=>a.href")
         assert address.startswith(base)
         phone.goto(address)
+        if not (seated or inspection):
+            phone.locator("#handCount").tap()
         phone.locator("#startCamera").tap()
         phone.wait_for_function("window.samples>4")
+        assert phone.evaluate("maxHands") == (1 if seated or inspection else 2)
         project.state(remote="yes")
         assert all(page.evaluate("!document.hidden") for page in (laptop, phone))
         if inspection:

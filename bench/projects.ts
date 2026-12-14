@@ -39,7 +39,9 @@ export function projects(
     chosen = -1,
     dirty = false;
   const active = () => !studio.hidden;
-  const tell = (s: string) => ($("feedback").textContent = s);
+  const tell = (s: string) => {
+    if ($("feedback").textContent !== s) $("feedback").textContent = s;
+  };
   let seat: ReturnType<typeof seated> | undefined;
   const isLab = () => studio.classList.contains("seated");
   function openBench(repair = false) {
@@ -53,11 +55,24 @@ export function projects(
     seat.open(repair);
   }
   $("openBench").onclick = () => openBench();
+  const native = (
+    window as Window & { LabNative?: { postMessage: (s: string) => void } }
+  ).LabNative;
+  if (!$("pairPhone") && native) {
+    $("phoneStart").textContent = "Bluetooth controller";
+    $("inspectMouse").textContent = "Try on this phone";
+    $("availability").textContent =
+      "Use Bluetooth to control the lab on your laptop.";
+  }
   $("phoneStart").onclick = () => {
+    if (!$("pairPhone") && native) {
+      native.postMessage("BLUETOOTH");
+      return;
+    }
     openBench(true);
     ($("pairPhone") ?? $("handMode")).click();
   };
-  if (!$("pairPhone")) $("phoneStart").textContent = "Use this camera";
+
   $("inspectMouse").onclick = () => openBench(true);
   function read(): Saved[] {
     try {
@@ -450,6 +465,7 @@ export function projects(
     roll = 0,
     preview: Design | null = null;
   function button(p: P) {
+    if (isLab() && p[1] > 61) return "";
     const rect = studio.getBoundingClientRect();
     for (const el of studio.querySelectorAll<HTMLButtonElement>(
       $("sheet").hidden
@@ -565,9 +581,11 @@ export function projects(
     if (!active()) return;
     ctx.clearRect(0, 0, 960, 540);
     const k = button(p);
-    if (focus) $(focus).classList.remove("over");
-    focus = k;
-    if (k) $(k).classList.add("over");
+    if (focus !== k) {
+      if (focus) $(focus).classList.remove("over");
+      focus = k;
+      if (k) $(k).classList.add("over");
+    }
     if (hand) ring(p, drag ? 8 : 13, drag ? "#ff9a57" : "#14c99a");
     if (isLab()) {
       if (!drag)

@@ -2,7 +2,7 @@
 
 Build a circuit with your hands in front of a camera. Grab a virtual breadboard, add components, wire the pins and see what lights up. Switch to touch or mouse at any time.
 
-**[Open the studio](https://realityengine-studio.vercel.app/)** · [Android test build](https://github.com/Ryan1Dsouza/RealityEngine/releases/tag/v0.2.0)
+**[Open the studio](https://realityengine-studio.vercel.app/)** · [Android test build](https://github.com/Ryan1Dsouza/RealityEngine/releases/tag/v0.3.0)
 
 ![A three-LED traffic light running on the virtual breadboard](evidence/projects-traffic.png)
 
@@ -35,15 +35,14 @@ Open **Blink an LED** for a simpler circuit. **Edit program** lets you switch pi
 
 ## Use your phone with a laptop
 
-1. Open the studio on your laptop and enter a project. Choose **Pair phone**.
-2. Scan the QR code with your phone and open the link in its browser. Use **Start camera**. The rear camera is the default for a phone mounted over the desk. Flip, rotate or mirror the preview if needed.
-3. With one hand, set the four corners shown on the laptop. Hold the hand still at each corner with your fingers apart, then pinch and release.
-4. Pick up the centre of the board and roll your wrist to turn it. Move your hand closer to the camera to raise the board. Bring in a second pinch while you hold the board to turn it with both hands. The board settles flat when you release.
-5. Switch to **Use mouse** for fine wiring. **Use phone** returns to your calibrated hand controls. Use **Unlink** when you're done.
+Choose **Use phone camera** on the laptop. Set the phone down with the rear camera facing your hand.
 
-Both devices need access to the pairing page. Start on the same Wi-Fi or hotspot. The pairing service handles encrypted connection setup. The phone processes the camera locally and streams the 21 hand landmarks per visible hand over WebRTC. There is no video call or Bluetooth connection.
+- **Wi-Fi** is the quickest setup. Join the same network, scan the code and tap **Start camera**. The browser sends hand positions over WebRTC. Choose two hands on the phone for two-handed rotation.
+- **Bluetooth** uses one hand. Open the studio in Chrome or Edge on a laptop with Bluetooth. Select **Bluetooth**, install the [Android test APK](https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.3.0/RealityEngine-0.3.0.apk) and open **Bluetooth controller**. Tap **Start Bluetooth**. On the laptop choose **Find phone** and select your phone. Tap **Start camera** on Android. This requires a phone that supports Bluetooth LE advertising.
 
-A rotated or bumped phone can require recalibration. The apparent height comes from the hand's size in the camera image, so it is approximate. Live performance on a physical phone has yet to be measured.
+Follow the four corners on the laptop. At each corner, pause with your fingers apart, then pinch your thumb and index finger together and release. To move a wire, pinch and release over the wire, point at a socket and pinch again. **Unlink** ends the session.
+
+Both modes process camera images on the phone and send only tracking data. Bluetooth has been tested with simulated packets. A speed comparison on real devices is still pending.
 
 ## Make your own
 

@@ -8,8 +8,8 @@ export function steadyPoint(previous: P | null, raw: P, dt: number): P {
   if (!previous) return raw;
   const gap = distance(previous, raw);
   if (gap < 2.6) return previous;
-  const speed = Math.min(1, Math.max(0, (gap - 6) / 47));
-  const tau = 0.105 - 0.096 * speed;
+  const speed = Math.min(1, Math.max(0, (gap - 9) / 22));
+  const tau = 0.084 - 0.075 * speed;
   const alpha = Math.min(
     0.95,
     1 - Math.exp(-Math.min(0.1, Math.max(0.008, dt)) / tau),
@@ -54,7 +54,10 @@ export class SocketLock {
     } else if (this.next !== nearest) {
       this.next = nearest;
       this.since = now;
-    } else if (now - this.since >= (braced ? 100 : 62)) {
+    } else if (
+      now - this.since >=
+      (braced ? 76 : distance(p, at(nearest)) < 9 ? 27 : 55)
+    ) {
       this.current = nearest;
       this.next = "";
     }

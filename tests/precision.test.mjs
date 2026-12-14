@@ -33,3 +33,41 @@ test("stationary jitter is damped without adding a long delay to a broad sweep",
     assert.ok(Math.hypot(p[0] - 400, p[1] - 200) < 9);
   }
 });
+
+import { encode, decode } from "../bench/packets.ts";
+import { handDecoder } from "../bench/bluetooth.ts";
+
+test("WebRTC motion preserves the camera epoch, time and both hands", () => {
+  const hand = {
+    side: "Right",
+    points: Array.from({ length: 21 }, () => [0.25, 0.5, -0.125]),
+  };
+  for (const hands of [[], [hand], [hand, { ...hand, side: "Left" }]]) {
+    const frame = { hands, width: 640, height: 480, tMs: 9876.5 };
+    const bytes = encode(frame, 13, 7);
+    assert.equal(bytes.byteLength, 20 + 256 * hands.length);
+    assert.deepEqual(decode(bytes), { ...frame, seq: 13, cameraEpoch: 7 });
+    assert.equal(decode(bytes.slice(0, -1)), null);
+  }
+});
+
+test("Android compact hand notifications tolerate timestamp wrap and missing hands", () => {
+  const read = handDecoder(),
+    data = new DataView(new ArrayBuffer(20));
+  assert.equal(read(new DataView(new ArrayBuffer(19))), null);
+  assert.equal(read(data), null);
+  data.setUint16(0, 65530);
+  data.setUint8(2, 1);
+  data.setUint8(3, 133);
+  data.setInt16(8, 10000);
+  data.setInt16(10, -200);
+  const first = read(data);
+  assert.equal(first.hands[0].side, "Left");
+  assert.deepEqual(first.hands[0].points[8], [0.5, -0.01, 0]);
+  assert.equal(read(data), null);
+  data.setUint16(0, 24);
+  data.setUint8(2, 0);
+  const last = read(data);
+  assert.equal(last.tMs - first.tMs, 30);
+  assert.deepEqual(last.hands, []);
+});

@@ -40,6 +40,7 @@ export function skeleton(
   h: number,
   palm: number,
   opacity = 1,
+  compact = false,
 ) {
   // Project the articulated joints relative to a shared pinch point. Relative
   // depth affects thickness, never the chosen socket.
@@ -52,6 +53,25 @@ export function skeleton(
   ctx.globalAlpha = opacity;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  if (compact) {
+    ctx.strokeStyle = "#093740";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(...joints[4]);
+    ctx.lineTo(...joints[8]);
+    ctx.stroke();
+    ctx.strokeStyle = "#7efad9";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    for (const i of [4, 8]) {
+      ctx.beginPath();
+      ctx.arc(...joints[i], 5, 0, Math.PI * 2);
+      ctx.fillStyle = "white";
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = "#19655277";
   ctx.beginPath();
   for (const n of [0, 1, 5, 9, 13, 17, 0]) ctx.lineTo(...joints[n]);

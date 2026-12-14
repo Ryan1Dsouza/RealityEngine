@@ -7,6 +7,7 @@ export type PhonePacket = {
   tMs: number;
   hands: Hand[];
   reset?: boolean;
+  compact?: boolean;
 };
 
 const markup = `
@@ -39,7 +40,7 @@ body.controller { margin:0;overflow:auto;background:#0b1a20;color:#f2faf6;font:1
 #phonePanel #guide svg {width:auto;height:clamp(60px,13vh,130px)}
 #phonePanel .badge {position:absolute;top:10px;padding:5px 9px;font-size:13px;line-height:1.35;font-weight:600;border-radius:6px;background:#0b1a20d9}
 #phoneLens {left:10px}
-#phoneCount {right:10px;color:#93e9ce}
+#phonePanel #phoneCount {right:10px;bottom:10px;top:auto;color:#93e9ce}
 #phonePanel .tools {display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #phonePanel #startCamera {grid-column:1 / -1;color:#0b2b27;background:#9aebcf;border:0;font-size:17px;min-height:51px}
 #phonePanel #startCamera[data-on="true"] {background:#ffd1ac;color:#3c2612}
@@ -67,7 +68,7 @@ body.controller { margin:0;overflow:auto;background:#0b1a20;color:#f2faf6;font:1
   </div>
   <div class="intro">
     <div id="phoneStatus" role="status">Connecting to laptop…</div>
-    <h1>Hand camera</h1>
+    <div class="bar"><h1>Hand camera</h1><button id="handCount" aria-pressed="false">1 hand</button></div>
     <p id="phoneHint" role="status"></p>
   </div>
   <div class="monitor">
@@ -78,7 +79,7 @@ body.controller { margin:0;overflow:auto;background:#0b1a20;color:#f2faf6;font:1
         <g id="handGuide"><path d="M49 76c-1-11-7-13-8-25l-1-14q2-6 6-1l3 13-1-23q3-6 6-1l2 21 1-26q4-5 6 1v25l3-20q4-4 6 2l-2 28 6-9q6-4 5 3L69 76Z" fill="#173b3d" stroke="#89e5cf"/><circle cx="69" cy="26" r="3" fill="#ffc591" stroke="none"/></g>
         <use href="#handGuide" transform="translate(172 0) scale(-1 1)"/>
       </svg>
-      <span id="phoneGuide">Keep both hands in view</span>
+      <span id="phoneGuide">Keep your hand in view</span>
     </div>
     <div class="badge" id="phoneLens">Rear camera</div>
     <div class="badge" id="phoneCount" hidden></div>
@@ -166,7 +167,7 @@ function watchStand(signal: AbortSignal, moved: () => void) {
   );
 }
 
-async function loadModel() {
+async function loadModel(numHands: number, delegate: "CPU" | "GPU") {
   const base = new URL("vision/", document.baseURI).href;
   const mp: typeof import("@mediapipe/tasks-vision") = await import(
     base + "vision_bundle.mjs"
@@ -175,9 +176,9 @@ async function loadModel() {
     await mp.FilesetResolver.forVisionTasks(base + "wasm"),
     {
       runningMode: "VIDEO",
-      numHands: 2,
+      numHands,
       baseOptions: {
-        delegate: "CPU",
+        delegate,
         modelAssetPath: base + "hand_landmarker.task",
       },
     },
@@ -199,6 +200,8 @@ export function phone(send: (packet: PhonePacket) => void) {
   let session: AbortController | undefined,
     connected = false,
     live = false;
+  let numHands = 1,
+    roundTrip: number | undefined;
   let front = false,
     mirrored = false,
     turns = 0,
@@ -216,12 +219,16 @@ export function phone(send: (packet: PhonePacket) => void) {
     if (!session)
       tell(
         front
-          ? "Face the camera and hold both hands in view."
+          ? "Face the camera and keep your hand in view."
           : "Mount your phone above the table with the rear camera pointing down.",
       );
   }
-  function transmit(hands: Hand[], reset = false) {
-    const tMs = Math.max(lastTime + 1, Math.round(performance.now()));
+  function transmit(
+    hands: Hand[],
+    reset = false,
+    captured = performance.now(),
+  ) {
+    const tMs = Math.max(lastTime + 1, Math.round(captured));
     lastTime = tMs;
     send({
       width: canvas.width,
@@ -242,6 +249,7 @@ export function phone(send: (packet: PhonePacket) => void) {
     if (lifetime.signal.aborted) return;
     element("phoneStatus").textContent = s;
     element("phoneStatus").dataset.connected = String(online);
+    if (!online) roundTrip = undefined;
     if (connected !== online) {
       connected = online;
       if (live) recalibrate();
@@ -329,7 +337,14 @@ export function phone(send: (packet: PhonePacket) => void) {
     await video.play();
     if (signal.aborted) return;
     tell("Loading the hand model on this phone…");
-    model = await loadModel();
+    let gpu = false;
+    try {
+      model = await loadModel(numHands, "CPU");
+    } catch {
+      if (signal.aborted) return;
+      gpu = true;
+      model = await loadModel(numHands, "GPU");
+    }
     if (signal.aborted) return model.close();
     watchStand(signal, () =>
       recalibrate("The phone moved. Recalibrate on the laptop."),
@@ -339,13 +354,17 @@ export function phone(send: (packet: PhonePacket) => void) {
     count.hidden = false;
     element("guide").hidden = true;
 
+    let statsStart = performance.now(),
+      frames = 0,
+      processing = 0;
+    let rate = "";
     function schedule() {
       if (!signal.aborted)
         callback = videoFrames
           ? video.requestVideoFrameCallback(frame)
           : requestAnimationFrame(frame);
     }
-    function frame() {
+    async function frame() {
       if (signal.aborted || !model) return;
       try {
         if (video.readyState < 2 || video.currentTime === previous) return;
@@ -367,14 +386,30 @@ export function phone(send: (packet: PhonePacket) => void) {
           canvas.height = height;
           recalibrate();
         }
-        // Draw one frame, infer on exactly those pixels, then draw landmarks.
-        ctx.save();
-        ctx.translate(width / 2, height / 2);
-        if (mirrored) ctx.scale(-1, 1);
-        ctx.rotate((turns * Math.PI) / 2);
-        ctx.drawImage(video, -w / 2, -h / 2, w, h);
-        ctx.restore();
-        const result = model.detectForVideo(canvas, performance.now());
+        const startTime = performance.now();
+        // For an untransformed camera, pass the frame straight to MediaPipe.
+        const direct = !mirrored && turns === 0;
+        function preview() {
+          ctx.save();
+          ctx.translate(width / 2, height / 2);
+          if (mirrored) ctx.scale(-1, 1);
+          ctx.rotate((turns * Math.PI) / 2);
+          ctx.drawImage(video, -w / 2, -h / 2, w, h);
+          ctx.restore();
+        }
+        if (!direct) preview();
+        let result;
+        try {
+          result = model.detectForVideo(direct ? video : canvas, startTime);
+        } catch (error) {
+          if (gpu) throw error;
+          gpu = true;
+          model.close();
+          model = undefined;
+          model = await loadModel(numHands, "GPU");
+          if (signal.aborted) model.close();
+          return;
+        }
         const hands: Hand[] = result.landmarks
           .map((points, i) => ({
             side: result.handedness[i]?.[0]?.categoryName || "Unknown",
@@ -389,12 +424,30 @@ export function phone(send: (packet: PhonePacket) => void) {
               hand.points.length === 21 &&
               hand.points.every((p) => p.every(Number.isFinite)),
           );
+        transmit(hands, false, startTime);
+        frames++;
+        const now = performance.now();
+        processing += now - startTime;
+        if (now - statsStart >= 1000) {
+          const fps = Math.round((frames * 1000) / (now - statsStart));
+          rate =
+            " | " +
+            fps +
+            " fps · " +
+            Math.round(processing / frames) +
+            " ms model";
+          if (roundTrip !== undefined) rate += " · " + roundTrip + " ms RTT";
+          statsStart = now;
+          frames = processing = 0;
+        }
+        if (direct) preview();
         drawHands(ctx, hands);
-        const text = hands.length === 1 ? "1 hand" : hands.length + " hands";
+        const text =
+          (hands.length === 1 ? "1 hand" : hands.length + " hands") + rate;
         if (count.textContent !== text) count.textContent = text;
-        transmit(hands);
       } catch {
-        stop("Tracking stopped. Tap Start camera to retry.", true);
+        if (!signal.aborted)
+          stop("Tracking stopped. Tap Start camera to retry.", true);
       } finally {
         schedule();
       }
@@ -431,6 +484,14 @@ export function phone(send: (packet: PhonePacket) => void) {
         );
     });
   }
+  element("handCount").onclick = () => {
+    const restart = !!session;
+    if (restart) stop();
+    numHands = numHands === 1 ? 2 : 1;
+    element("handCount").textContent = numHands === 1 ? "1 hand" : "2 hands";
+    element("handCount").setAttribute("aria-pressed", String(numHands === 2));
+    if (restart) start();
+  };
   startButton.onclick = () => (session ? stop() : start());
   element("flipCamera").onclick = () => {
     const restart = !!session;
@@ -468,5 +529,11 @@ export function phone(send: (packet: PhonePacket) => void) {
     signal: lifetime.signal,
   });
   describe();
-  return { status, close };
+  return {
+    status,
+    close,
+    latency: (ms: number) => {
+      roundTrip = ms;
+    },
+  };
 }

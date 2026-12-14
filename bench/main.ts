@@ -20,7 +20,10 @@ const controllerKey = __LAB_WEB__
   : undefined;
 if (controllerKey) {
   const panel = phone((packet) => peer.send(packet));
-  const peer = link(controllerKey, false, { status: panel.status });
+  const peer = link(controllerKey, false, {
+    status: panel.status,
+    latency: panel.latency,
+  });
   addEventListener("pagehide", () => {
     peer.close();
     panel.close();

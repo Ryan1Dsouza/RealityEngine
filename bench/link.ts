@@ -1,6 +1,8 @@
+import { encode, decode } from "./packets.ts";
 import type { PhonePacket } from "./phone.ts";
 type Handler = {
   status: (s: string, connected: boolean) => void;
+  latency?: (ms: number) => void;
   frame?: (packet: PhonePacket) => void;
 };
 const hex = (data: ArrayBuffer) =>
@@ -88,17 +90,10 @@ export function link(secret: string, host: boolean, ui: Handler) {
   let expires = until();
   function send(packet: PhonePacket) {
     if (packet.reset) cameraEpoch++;
-    if (channel?.readyState !== "open" || channel.bufferedAmount > 10000)
-      return;
+    // Never queue a trail of obsolete finger positions behind a blocked send.
+    if (channel?.readyState !== "open" || channel.bufferedAmount > 540) return;
     try {
-      const payload = JSON.stringify(
-        { ...packet, cameraEpoch, seq: ++seq },
-        (_, v) =>
-          typeof v === "number" && Math.abs(v) < 5
-            ? Math.round(v * 100000) / 100000
-            : v,
-      );
-      channel.send(payload);
+      channel.send(encode(packet, ++seq, cameraEpoch));
     } catch {}
   }
   async function run() {
@@ -120,6 +115,7 @@ export function link(secret: string, host: boolean, ui: Handler) {
           return;
         }
         channel = ch;
+        ch.binaryType = "arraybuffer";
         ch.onopen = () => {
           if (current !== pc || closed) return;
           linked = true;
@@ -130,34 +126,25 @@ export function link(secret: string, host: boolean, ui: Handler) {
           dead = true;
         };
         ch.onmessage = ({ data }) => {
-          if (
-            current !== pc ||
-            closed ||
-            typeof data !== "string" ||
-            data.length > 14000
-          )
-            return;
+          if (current !== pc || closed) return;
           heard = Date.now();
-          if (!host || data === "alive") return;
-          try {
-            const p = JSON.parse(data);
-            if (
-              !Number.isSafeInteger(p.seq) ||
-              p.seq <= rx ||
-              !Array.isArray(p.hands) ||
-              p.hands.length > 2
-            )
-              return;
-            rx = p.seq;
-            if (
-              !Number.isSafeInteger(p.cameraEpoch) ||
-              p.cameraEpoch < receivedEpoch
-            )
-              return;
-            p.reset = p.cameraEpoch > receivedEpoch;
-            receivedEpoch = p.cameraEpoch;
-            ui.frame?.(p);
-          } catch {}
+          if (typeof data === "string") {
+            if (data.length > 48 || ch.readyState !== "open") return;
+            if (host && data.startsWith("ping:"))
+              ch.send("pong:" + data.slice(5));
+            if (!host && data.startsWith("pong:")) {
+              const delay = performance.now() - Number(data.slice(5));
+              if (delay >= 0 && delay < 6000) ui.latency?.(Math.round(delay));
+            }
+            return;
+          }
+          if (!host || !(data instanceof ArrayBuffer)) return;
+          const p = decode(data);
+          if (!p || p.seq <= rx || p.cameraEpoch < receivedEpoch) return;
+          rx = p.seq;
+          const reset = p.cameraEpoch > receivedEpoch;
+          receivedEpoch = p.cameraEpoch;
+          ui.frame?.({ ...p, reset });
         };
       };
       pc.onconnectionstatechange = () => {
@@ -220,7 +207,8 @@ export function link(secret: string, host: boolean, ui: Handler) {
         )
           await sleep(100);
         while (!closed && !dead && linked && Date.now() - heard < 6500) {
-          if (channel?.readyState === "open") channel.send("alive");
+          if (channel?.readyState === "open")
+            channel.send(host ? "alive" : "ping:" + performance.now());
           await sleep(800);
         }
         if (!closed && Date.now() < expires && !linked)

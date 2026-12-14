@@ -59,14 +59,25 @@ function handSample(hand: Hand, w: number, h: number) {
         Array.isArray(p) &&
         p.length === 3 &&
         p.every(Number.isFinite) &&
-        p[0] >= 0 &&
-        p[0] <= 1 &&
-        p[1] >= 0 &&
-        p[1] <= 1,
+        p[0] >= -0.4 &&
+        p[0] <= 1.4 &&
+        p[1] >= -0.4 &&
+        p[1] <= 1.4,
     )
   )
     return null;
   const pts = hand.points;
+  // Outer fingertips can leave the image while the two pinch tips remain usable.
+  if (
+    [4, 8].some(
+      (i) =>
+        pts[i][0] < -0.035 ||
+        pts[i][0] > 1.035 ||
+        pts[i][1] < -0.035 ||
+        pts[i][1] > 1.035,
+    )
+  )
+    return null;
   const pixels = (a: number, b: number) =>
     Math.hypot((pts[a][0] - pts[b][0]) * w, (pts[a][1] - pts[b][1]) * h);
   const span = pixels(5, 17);
@@ -86,8 +97,8 @@ function handSample(hand: Hand, w: number, h: number) {
 }
 export function remoteHands(ui: Hooks) {
   const studio = $("studio"),
-    grip = new Grip(),
-    assist = new Grip();
+    grip = new Grip(235, 0.32, 46),
+    assist = new Grip(235, 0.32, 46);
   let active = false,
     quad: P[] = [],
     samples: P[] = [],
@@ -105,8 +116,12 @@ export function remoteHands(ui: Hooks) {
     paused = true;
   let missingAt: number | null = null;
   let stableRoll: number | null = null;
+  let grabOrigin: P | null = null,
+    grabOffset: P = [0, 0],
+    stableHeight = 42;
   function resetGrip() {
-    missingAt = stableRoll = null;
+    missingAt = stableRoll = grabOrigin = null;
+    stableHeight = 42;
     ui.cancel();
     grip.reset();
     assist.reset();
@@ -118,9 +133,10 @@ export function remoteHands(ui: Hooks) {
   }
   function guide() {
     const c = corners[quad.length];
-    $("calTitle").textContent = "Pinch at the " + c;
+    $("calTitle").textContent =
+      "Pinch at the " + c + " (" + (quad.length + 1) + "/4)";
     $("calHint").textContent =
-      "Look at the phone preview. Use one hand. Hold it still, then pinch and open again.";
+      "Move to that corner of your reach. Pause, touch thumb to index finger, then open.";
     $("calMark").style.left = ["23%", "77%", "77%", "23%"][quad.length];
     $("calMark").style.top = ["32%", "32%", "75%", "75%"][quad.length];
   }
@@ -166,17 +182,18 @@ export function remoteHands(ui: Hooks) {
       return;
     if (last && (t - sourceTime > 300 || now - received > 330)) resetGrip();
     sourceTime = t;
-    const dt = last ? bound((now - last) / 1000, 0.016, 0.15) : 0.033;
-    last = received = now;
-    // Gesture elapsed time uses the receiver clock. Clamping a frame interval
-    // keeps a late frame from instantly completing a pinch.
+    const dt = last ? bound((t - last) / 1000, 0.008, 0.15) : 0.033;
+    // Measure grip time between the original camera samples, independent of
+    // the laptop's scheduling jitter. The watchdog uses the local clock.
+    last = t;
+    received = now;
     const hands = p.hands
       .map((hand) => handSample(hand, w, h))
       .filter((h) => h !== null);
     // A missed inference can happen mid-pinch. Freeze the preview briefly.
     // A hand returning open, far away or with another identity cannot commit it.
-    const precise = studio.classList.contains("seated") && quad.length === 4;
-    if (precise && !paused && !hands.length && !p.hands.length) {
+
+    if (quad.length === 4 && !paused && !hands.length) {
       missingAt ??= now;
       if (now - missingAt < 100) return;
     }
@@ -185,6 +202,15 @@ export function remoteHands(ui: Hooks) {
       return;
     }
     let hand = primary ? hands.find((h) => h.side === primary) : hands[0];
+    // During a wrist turn MediaPipe can relabel the same hand for a frame.
+    if (
+      !hand &&
+      smoothed &&
+      hands.length === 1 &&
+      quad.length === 4 &&
+      dist(mapPoint(hands[0].u, quad), smoothed) < 55
+    )
+      hand = hands[0];
     if (!hand) {
       resetGrip();
       return;
@@ -204,7 +230,7 @@ export function remoteHands(ui: Hooks) {
     primary = hand.side;
     paused = false;
     studio.dataset.hands = String(hands.length);
-    const event = grip.update(now, hand.pinch);
+    const event = grip.update(t, hand.pinch);
     if (event === "cancel") {
       resetGrip();
       return;
@@ -219,6 +245,8 @@ export function remoteHands(ui: Hooks) {
         w,
         h,
         hand.span,
+        1,
+        p.compact,
       );
       if (hands.length > 1) {
         resetGrip();
@@ -258,7 +286,7 @@ export function remoteHands(ui: Hooks) {
         assist.reset();
       secondary = other.side;
       peerRaw = projected;
-      assist.update(now, other.pinch);
+      assist.update(t, other.pinch);
       peerPos = assist.phase === "held" ? projected : null;
     } else {
       assist.reset();
@@ -270,49 +298,61 @@ export function remoteHands(ui: Hooks) {
       resetGrip();
       return;
     }
-    const alpha = smoothed
-      ? bound(0.25 + dist(smoothed, raw) * 0.009 + dt * 0.1, 0.25, 0.9)
-      : 1;
-    const point: P = precise
-      ? steadyPoint(smoothed, raw, dt)
-      : smoothed
-        ? [
-            smoothed[0] + (raw[0] - smoothed[0]) * alpha,
-            smoothed[1] + (raw[1] - smoothed[1]) * alpha,
-          ]
-        : raw;
+    const point = steadyPoint(smoothed, raw, dt);
     smoothed = point;
-    if (event === "grab") originSpan = hand.span;
+    if (event === "grab") {
+      originSpan = hand.span;
+      stableHeight = 42;
+      grabOrigin = point;
+      // The fingertips move inward while pinching. Anchor the grab to the
+      // last open-hand cursor and blend out the offset as travel increases.
+      grabOffset =
+        hover && dist(hover, point) < 55 ? sub(hover, point) : [0, 0];
+    }
+    const correction = grabOrigin
+      ? Math.max(0, 1 - dist(grabOrigin, point) / 65)
+      : 0;
+    const cursor: P = [
+      point[0] + grabOffset[0] * correction,
+      point[1] + grabOffset[1] * correction,
+    ];
+    const height = bound(
+      (hand.span / Math.max(1, originSpan) - 1) * 210 + 42,
+      18,
+      105,
+    );
+    if (Math.abs(height - stableHeight) > 2)
+      stableHeight += (height - stableHeight) * 0.4;
     stableRoll ??= hand.roll;
     const turn = ((hand.roll - stableRoll + 540) % 360) - 180;
     stableRoll =
       ((stableRoll + turn * (Math.abs(turn) > 18 ? 0.78 : 0.24) + 540) % 360) -
       180;
     ui.motion({
-      roll: precise ? stableRoll : hand.roll,
+      roll: stableRoll,
       tilt: hand.tilt,
-      height: bound(
-        (hand.span / Math.max(1, originSpan) - 1) * 210 + 42,
-        18,
-        105,
-      ),
+      height: stableHeight,
       second: peerPos,
     });
     if (event === "grab") {
-      ui.begin(hover ?? point);
-      held = point;
+      ui.begin(cursor);
+      held = cursor;
     } else if (event === "release") {
       ui.end(held ?? point, true);
+      grabOrigin = null;
+      hover = point;
       held = null;
       if (!active) return;
     } else if (grip.phase === "ready" && hand.pinch >= 0.48) hover = point;
-    else if (grip.phase === "held" && hand.pinch < 0.48) held = point;
+    else if (grip.phase === "held" && hand.pinch < 0.48) held = cursor;
     const aim =
-      precise && grip.phase === "ready" && hand.pinch < 0.48 && hover
+      grip.phase === "ready" && hand.pinch < 0.48 && hover
         ? hover
         : grip.phase === "held" && hand.pinch >= 0.48 && held
           ? held
-          : point;
+          : grip.phase === "held"
+            ? cursor
+            : point;
     ui.aim(aim, true, grip.phase === "held" && hand.pinch < 0.48);
     if (other)
       skeleton(
@@ -325,7 +365,17 @@ export function remoteHands(ui: Hooks) {
         other.span,
         0.65,
       );
-    skeleton(ui.ctx, hand.pts, hand.u, aim, w, h, hand.span);
+    skeleton(
+      ui.ctx,
+      hand.pts,
+      hand.u,
+      aim,
+      w,
+      h,
+      hand.span,
+      grip.phase === "held" ? 0.55 : 0.72,
+      p.compact,
+    );
     $("tracking").textContent =
       grip.phase === "held"
         ? peerPos

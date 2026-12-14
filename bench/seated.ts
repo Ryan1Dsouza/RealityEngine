@@ -32,6 +32,7 @@ export function seated(
     startRoll = 0,
     frame = 0;
   const lock = new SocketLock();
+  let boardGrab: P = [0, 0];
   let selected = false,
     confirming = false,
     flipped = false,
@@ -94,6 +95,23 @@ export function seated(
   function guide(): [string, string[], string] {
     const { c } = state,
       result = solve(c);
+    const ground = c.wires.find((w) => w[0] === "-")?.[1];
+    if (
+      savedBuild &&
+      c.led?.[1] === "E5" &&
+      ground &&
+      strip(ground) !== strip("E5")
+    ) {
+      if (c.power)
+        return ["REPAIR", [], "Switch power off to move the blue wire to A5."];
+      return [
+        "REPAIR",
+        ["A5"],
+        "Pinch and release over the blue wire. Move to A5, then pinch again.",
+      ];
+    }
+    if (savedBuild && !c.power && solve({ ...c, power: true }).status === "lit")
+      return ["TEST", [], "Switch power on to test your repair."];
     if (c.power)
       return result.status === "lit"
         ? [
@@ -155,6 +173,7 @@ export function seated(
       labResistor: c.resistor?.join(",") ?? "",
       labWires: c.wires.join("|"),
       labAngle: state.angle,
+      labPosition: state.position?.join(",") ?? "",
     });
     $("phaseLabel").textContent = phase;
     $("runProject").textContent = c.power ? "Power off" : "Power on";
@@ -175,11 +194,11 @@ export function seated(
         ground &&
         cathode &&
         strip(ground) !== strip(cathode)
-          ? "Follow the blue GND wire to " +
+          ? "Blue wire at " +
             ground +
-            ". The LED's return lead is on the amber strip at " +
+            ", LED at " +
             cathode +
-            "."
+            ". Different rows. Choose Back to wiring."
           : result.status === "lit"
             ? "The LED and GND share a copper strip. The meter reads " +
               result.mA?.toFixed(2) +
@@ -277,6 +296,13 @@ export function seated(
     }
     if (options.length)
       return options.sort((a, b) => dist(a.anchor, p) - dist(b.anchor, p))[0];
+    const cable = view.cableAt(p);
+    if (cable)
+      return {
+        ...cable,
+        kind: "wire",
+        label: cable.from === "+" ? "+5 V wire" : "GND wire",
+      };
     const centre = view.centre();
     if (Math.abs(p[0] - centre[0]) < 21 && Math.abs(p[1] - centre[1]) < 125)
       return { kind: "board", anchor: [centre[0], p[1]], label: "Lift board" };
@@ -322,13 +348,21 @@ export function seated(
     cancelAnimationFrame(frame);
     const { kind, from } = hit;
     const hints = guide()[1];
-    if (kind === "wire" && from === hints[0]) suggested = hints[1];
+    if (kind === "wire") {
+      if (from === hints[0]) suggested = hints[1];
+      const led = state.c.led;
+      if (from === "-" && led && led[1] === "E5") suggested = "A5";
+    }
     if (
       (kind === "led" && hints[0] === "E4") ||
       (kind === "resistor" && hints[0] === "C2")
     )
       suggested = hints[0];
     initial = p;
+    if (kind === "board") {
+      const centre = view.centre();
+      boardGrab = [centre[0] - p[0], centre[1] - p[1]];
+    }
     startRoll = roll;
     held = { kind, p, turn: 0, height: 28, valid: false, from };
     data.labHeld = kind;
@@ -361,8 +395,8 @@ export function seated(
       a.turn = Math.abs(delta) < 5 ? 0 : delta;
       a.height = Math.max(20, Math.min(78, motion?.height ?? 43));
       a.p = [
-        Math.max(314, Math.min(646, p[0])),
-        Math.max(191, Math.min(330, p[1])),
+        Math.max(449, Math.min(511, p[0] + boardGrab[0])),
+        Math.max(205, Math.min(309, p[1] + boardGrab[1])),
       ];
       view.draw(state, a, []);
       tell(
@@ -495,10 +529,12 @@ export function seated(
     }
     held = null;
     if (kind === "board") {
-      if (Math.abs(a.turn) > 90) {
-        remember();
-        state.angle = 180 - state.angle;
-      }
+      const rotate = Math.abs(a.turn) > 90;
+      const moved =
+        dist([initial[0] + boardGrab[0], initial[1] + boardGrab[1]], a.p) > 7;
+      if (rotate || moved) remember();
+      if (rotate) state.angle = 180 - state.angle;
+      if (moved) state.position = a.p;
       render();
       return;
     }

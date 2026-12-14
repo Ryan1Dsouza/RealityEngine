@@ -159,6 +159,7 @@ class LabActivity : ComponentActivity() {
                 when {
                     cmd == "READY" -> { client = reply; status("Ready") }
                     client == null -> Unit
+                    cmd == "BLUETOOTH" -> startActivity(android.content.Intent(this, BluetoothActivity::class.java))
                     cmd == "START" -> { requested = true; begin() }
                     cmd == "STOP" -> { stop(); status("Stopped") }
                     cmd == "PREVIEW:ON" -> showThumb = true

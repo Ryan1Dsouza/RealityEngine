@@ -1026,3 +1026,32 @@ h3 {
   padding: 8px 9px;
   font-size: 14px;
 }
+
+.pairCopy .methods {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+.pairCopy .methods button[aria-pressed="true"],
+#findPhone {
+  background: #99edd2;
+  color: #10282d;
+}
+.pairCopy ol {
+  padding-left: 22px;
+  line-height: 1.45;
+  margin: 15px 0;
+}
+.pairCopy li {
+  padding: 3px 0;
+}
+.pairCopy a {
+  color: #9ceace;
+}
+.pairCopy #linkStatus {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.pairCopy button:disabled {
+  opacity: 0.5;
+}
