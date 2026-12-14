@@ -1,4 +1,4 @@
-import { Markers, type Quad } from "./screen-map.ts";
+import { Markers, screenBounds, type Quad } from "./screen-map.ts";
 import { Mount, orientHand } from "./mount.ts";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 
@@ -189,6 +189,9 @@ async function loadModel(numHands: number, delegate: "CPU" | "GPU") {
     {
       runningMode: "VIDEO",
       numHands,
+      minHandDetectionConfidence: 0.42,
+      minHandPresenceConfidence: 0.42,
+      minTrackingConfidence: 0.42,
       baseOptions: {
         delegate,
         modelAssetPath: base + "hand_landmarker.task",
@@ -295,14 +298,14 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
     if (!online) roundTrip = undefined;
     if (connected !== online) {
       connected = online;
-      if (live) recalibrate();
+      if (live && !screenMode) recalibrate();
     }
   }
   function stop(message = "", error = false) {
     if (session) {
       session.abort();
       session = undefined;
-      transmit([], true);
+      transmit([], !screenMode);
     }
     live = false;
     startButton.textContent = "Start camera";
@@ -372,7 +375,7 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
       front !== (facing === "user")
     ) {
       front = facing === "user";
-      mirrored = front;
+      mirrored = !screenMode && front;
       describe();
     }
     document.body.append(video);
@@ -420,9 +423,20 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
         const w = Math.round(video.videoWidth * scale),
           h = Math.round(video.videoHeight * scale);
         const startTime = performance.now();
+        // Sample once so moving the phone cannot skew the hand relative to the screen.
+        if (screenMode) {
+          if (w !== capture.width || h !== capture.height) {
+            capture.width = w;
+            capture.height = h;
+          }
+          scan.drawImage(video, 0, 0, w, h);
+        }
         let result;
         try {
-          result = model.detectForVideo(video, startTime);
+          result = model.detectForVideo(
+            screenMode ? capture : video,
+            startTime,
+          );
         } catch (error) {
           if (gpu) throw error;
           gpu = true;
@@ -448,11 +462,6 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
           );
         let screen: Quad | undefined;
         if (screenMode) {
-          if (w !== capture.width || h !== capture.height) {
-            capture.width = w;
-            capture.height = h;
-          }
-          scan.drawImage(video, 0, 0, w, h);
           screen = markers.scan(
             scan.getImageData(0, 0, w, h).data,
             w,
@@ -466,14 +475,14 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
           w / h,
           startTime,
         );
-        const rotation = (turns + pose.turns) & 3;
+        const rotation = screenMode ? 0 : (turns + pose.turns) & 3;
         const width = rotation % 2 ? h : w,
           height = rotation % 2 ? w : h;
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
         }
-        if (count.textContent === "") recalibrate();
+        if (!screenMode && count.textContent === "") recalibrate();
         if (
           autoTurn !== pose.turns ||
           overhead !== (mount.mode === "overhead")
@@ -492,7 +501,12 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
         }
         for (const hand of hands)
           hand.points = orientHand(hand.points, rotation, mirrored, w / h);
-        transmit(pose.paused ? [] : hands, false, startTime, screen);
+        transmit(
+          !screenMode && pose.paused ? [] : hands,
+          false,
+          startTime,
+          screen,
+        );
         frames++;
         const now = performance.now();
         processing += now - startTime;
@@ -512,21 +526,27 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
         ctx.translate(width / 2, height / 2);
         if (mirrored) ctx.scale(-1, 1);
         ctx.rotate((rotation * Math.PI) / 2);
-        ctx.drawImage(video, -w / 2, -h / 2, w, h);
+        ctx.drawImage(screenMode ? capture : video, -w / 2, -h / 2, w, h);
         ctx.restore();
         drawHands(ctx, hands);
         if (screenMode) {
+          const bounds = screen && screenBounds(screen);
+          const clipped = bounds?.some(
+            ([x, y]) => x < 0 || x > 1 || y < 0 || y > 1,
+          );
           const msg = !connected
             ? "Waiting for laptop..."
             : screen
-              ? "Screen found. Follow the laptop prompts."
+              ? clipped
+                ? "Move back until the whole outline fits."
+                : "Keep space around the screen for your hand."
               : "Keep all four pink markers in view. Move closer if needed.";
           if (hint.textContent !== msg) tell(msg);
-          if (screen) {
-            ctx.strokeStyle = "#8dfada";
+          if (bounds) {
+            ctx.strokeStyle = clipped ? "#ffba67" : "#8dfada";
             ctx.lineWidth = 3;
             ctx.beginPath();
-            for (const [x, y] of screen) ctx.lineTo(x * width, y * height);
+            for (const [x, y] of bounds) ctx.lineTo(x * width, y * height);
             ctx.closePath();
             ctx.stroke();
           }
@@ -601,7 +621,7 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
     const restart = !!session;
     stop();
     front = !front;
-    mirrored = front;
+    mirrored = !screenMode && front;
     turns = 0;
     describe();
     if (restart) start();
@@ -609,12 +629,12 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
   element("rotateCamera").onclick = () => {
     turns = (turns + 1) % 4;
     describe();
-    if (live) recalibrate();
+    if (live && !screenMode) recalibrate();
   };
   element("mirrorCamera").onclick = () => {
     mirrored = !mirrored;
     describe();
-    if (live) recalibrate();
+    if (live && !screenMode) recalibrate();
   };
   resetButton.onclick = () => {
     mount.resetHeading();

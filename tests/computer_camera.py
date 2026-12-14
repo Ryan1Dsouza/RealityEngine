@@ -26,7 +26,7 @@ class Webcam(Camera):
 # Mirror camera coordinates as the front camera would. Move the midpoint
 # to the right while closing, and crop an outer fingertip.
 fixture = (
-    OBSERVATIONS.replace("closed ? .011", "closed ? .028")
+    OBSERVATIONS.replace("closed ? .011", "closed ? .032")
     .replace("x:u+a*c-dy*s/ratio", "x:1-(u+a*c-dy*s/ratio+(closed?.014:0))")
     .replace("[.142,.069]", "[.178,.069]")
 )

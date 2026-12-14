@@ -1,6 +1,6 @@
 import { steadyPoint, PinchAnchor } from "./precision.ts";
 import { $, dist, type P } from "./scene.ts";
-import { CameraGrip } from "./engine.ts";
+import { CameraGrip, pinchRatio, pinchOpen } from "./engine.ts";
 type Joint = [number, number, number];
 type Packet = {
   v: number;
@@ -41,6 +41,7 @@ export function skeleton(
   palm: number,
   opacity = 1,
   compact = false,
+  aiming = false,
 ) {
   // Project the articulated joints relative to a shared pinch point. Relative
   // depth affects thickness, never the chosen socket.
@@ -50,6 +51,14 @@ export function skeleton(
     anchor[1] + (y - u[1]) * h * scale,
   ]);
   ctx.save();
+  if (aiming) {
+    // Keep the target visible through the hand overlay.
+    ctx.beginPath();
+    ctx.rect(0, 0, 960, 540);
+    ctx.moveTo(anchor[0] + 24, anchor[1]);
+    ctx.arc(...anchor, 24, 0, Math.PI * 2);
+    ctx.clip("evenodd");
+  }
   ctx.globalAlpha = opacity;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
@@ -226,7 +235,7 @@ export function startInput(ui: Hooks) {
     const precise = live && $("studio").classList.contains("seated");
     if (precise && !lost && !p.hand && dt <= 0.22) {
       missingAt ??= t;
-      if (t - missingAt < 100) return;
+      if (t - missingAt < 160) return;
     }
     if (p.lostSinceLast || dt > (precise ? 0.23 : 0.15)) reset();
     if (
@@ -250,14 +259,12 @@ export function startInput(ui: Hooks) {
     const length = (i: number, j: number) =>
       Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
     const palm = length(5, 17),
-      ratio =
-        length(4, 8) /
-        Math.max(palm, Math.min(palm * 1.23, length(0, 9) * 0.88));
+      ratio = pinchRatio(pts, w, h);
     const u: P = [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2];
     if (
       (side &&
         side !== p.hand.side &&
-        !(precise && old && dist(u, old) < 0.055)) ||
+        !(precise && old && dist(u, old) < 0.09)) ||
       !pts.every(([x, y], i) => {
         const margin = i === 4 || i === 8 ? 0.025 : 0.3;
         return (
@@ -279,9 +286,9 @@ export function startInput(ui: Hooks) {
     }
     if (missingAt !== null) {
       const unsafe =
-        t - missingAt > 115 ||
-        (grip.phase === "held" && ratio >= 0.48) ||
-        (old && dist(u, old) > 0.065);
+        t - missingAt > 175 ||
+        (grip.phase === "held" && ratio >= pinchOpen) ||
+        (old && dist(u, old) > 0.09);
       missingAt = null;
       if (unsafe) {
         reset();
@@ -298,6 +305,10 @@ export function startInput(ui: Hooks) {
         Math.PI,
     );
     const event = grip.sample(t, ratio, !live);
+    if (event === "cancel") {
+      reset();
+      return;
+    }
     if (!live) {
       ui.ctx.clearRect(0, 0, 960, 540);
       set(
@@ -309,7 +320,7 @@ export function startInput(ui: Hooks) {
       );
       skeleton(ui.ctx, pts, u, [u[0] * 960, u[1] * 540], w, h, palm);
       if (grip.phase === "ready") {
-        if (ratio >= 0.48) {
+        if (ratio >= pinchOpen) {
           samples.push({ t, u });
           samples = samples.filter((s) => s.t >= t - 300);
         }
@@ -410,16 +421,27 @@ export function startInput(ui: Hooks) {
       anchor.reset();
       press = q;
       if (!enabled) return;
-    } else if (grip.phase === "ready" && ratio >= 0.48) press = q;
-    else if (grip.phase === "held" && ratio < 0.48) release = anchor.at(q);
+    } else if (grip.phase === "ready" && ratio >= pinchOpen) press = q;
+    else if (grip.phase === "held" && ratio < pinchOpen) release = anchor.at(q);
     const pin =
-      grip.phase === "ready" && ratio < 0.48 && press
+      grip.phase === "ready" && ratio < pinchOpen && press
         ? press
         : grip.phase === "held" && release
           ? release
           : q;
-    ui.aim(pin, true, grip.phase === "held" && ratio < 0.48);
-    skeleton(ui.ctx, pts, u, pin, w, h, palm);
+    ui.aim(pin, true, grip.phase === "held" && ratio < pinchOpen);
+    skeleton(
+      ui.ctx,
+      pts,
+      u,
+      pin,
+      w,
+      h,
+      palm,
+      grip.phase === "held" ? 0.18 : 0.32,
+      false,
+      true,
+    );
     pinchCue(ui.ctx, pin, grip.phase === "held", ratio);
     set(
       grip.phase === "blocked"

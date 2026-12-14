@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Markers, screenMap, marks, validScreen } from "../bench/screen-map.ts";
-import { Contact } from "../bench/contact.ts";
+import {
+  Markers,
+  screenMap,
+  screenBounds,
+  marks,
+  validScreen,
+} from "../bench/screen-map.ts";
+import { Contact, finger } from "../bench/contact.ts";
 import { encode, decode } from "../bench/packets.ts";
 
 test("map oblique and inverted camera views across the entire workbench", () => {
@@ -18,6 +24,16 @@ test("map oblique and inverted camera views across the entire workbench", () => 
     const q = marks.map((p) => camera(...p));
     assert.ok(validScreen(q));
     const map = screenMap(q);
+    const corners = [
+      [0, 0],
+      [960, 0],
+      [960, 540],
+      [0, 540],
+    ];
+    screenBounds(q).forEach(([x, y], i) => {
+      const expected = camera(...corners[i]);
+      assert.ok(Math.hypot(x - expected[0], y - expected[1]) < 1e-6);
+    });
     for (let x = 0; x <= 960; x += 24)
       for (let y = 0; y <= 540; y += 15) {
         const { point } = map(...camera(x, y));
@@ -28,7 +44,7 @@ test("map oblique and inverted camera views across the entire workbench", () => 
 
 test("marker detection ignores isolated colour noise, tolerates a brief cover and then pauses", () => {
   const detector = new Markers();
-  const camera = (covered, rotate) => {
+  const camera = (covered, rotate, dx = 0, dy = 0) => {
     const pixels = new Uint8ClampedArray(640 * 480 * 4);
     const put = (x, y, c) => {
       if (rotate) {
@@ -40,19 +56,35 @@ test("marker detection ignores isolated colour noise, tolerates a brief cover an
     for (let i = 0; i < 500; i++)
       put((i * 789) % 640, (i * 47) % 480, [220, 43, 188, 255]);
     marks.forEach(([u, v], i) => {
-      if (i === covered) return;
+      if ([covered].flat().includes(i)) return;
       for (let a = -9; a <= 9; a++)
         for (let b = -9; b <= 9; b++) {
           const white = i === 0 && Math.abs(a) < 4 && Math.abs(b) < 4;
           put(
-            Math.round(32 + 0.6 * u) + a,
-            Math.round(78 + 0.6 * v) + b,
+            Math.round(32 + 0.6 * u) + a + dx,
+            Math.round(78 + 0.6 * v) + b + dy,
             white ? [227, 215, 229, 255] : [193, 53, 165, 255],
           );
         }
     });
     return pixels;
   };
+  const occluded = new Markers();
+  const base = occluded.scan(camera(-1, false), 640, 480, 0);
+  for (let t = 80; t < 2000; t += 80) {
+    const moved = occluded.scan(camera(0, false, 9, 6), 640, 480, t);
+    assert.ok(Math.abs(moved[0][0] - base[0][0] - 9 / 640) < 1e-6);
+  }
+  const pair = occluded.scan(camera([0, 3], false, 12, 9), 640, 480, 2050);
+  assert.ok(Math.abs(pair[0][1] - base[0][1] - 9 / 480) < 1e-6);
+  assert.equal(
+    occluded.scan(camera([0, 3], false, 12, 9), 640, 480, 2400),
+    undefined,
+  );
+  assert.equal(
+    occluded.scan(camera([0, 1, 2], false), 640, 480, 2450),
+    undefined,
+  );
   for (const turn of [false, true]) {
     const t = turn ? 2000 : 0;
     const q = detector.scan(camera(-1, turn), 640, 480, t);
@@ -105,4 +137,52 @@ test("hover jitter, one bad depth sample, a held drag, withdrawal and missing-ha
   c.interrupt();
   for (let i = 0; i < 8; i++) assert.equal(sample(0.1), undefined);
   assert.equal(c.held, false);
+});
+
+test("camera translation and zoom leave fingertip depth and position stable", () => {
+  function sample(zoom, dx, dy) {
+    const project = (x, y) => [
+      (320 + dx + (x - 480) * zoom) / 640,
+      (240 + dy + (y - 270) * zoom) / 480,
+    ];
+    const points = Array.from({ length: 21 }, () => [...project(511, 260), 0]);
+    for (const [i, x, y] of [
+      [0, 520, 420],
+      [5, 480, 360],
+      [6, 490, 320],
+      [7, 503, 284],
+      [9, 520, 358],
+      [17, 562, 360],
+      [4, 559, 260],
+    ])
+      points[i] = [...project(x, y), 0];
+    return finger(
+      { width: 640, height: 480, hands: [{ points }] },
+      marks.map((p) => project(...p)),
+    );
+  }
+  const trial = sample(0.47, 48, 28),
+    start = sample(0.63, 0, 0);
+  assert.ok(Math.abs(trial.scale - start.scale) < 1e-6);
+  assert.ok(Math.abs(trial.pinch - start.pinch) < 1e-6);
+  assert.ok(Math.hypot(trial.p[0] - 511, trial.p[1] - 260) < 1e-6);
+});
+test("assisted pinch ignores one-frame closes, keeps a loose grip and freezes the release", () => {
+  const c = new Contact(true);
+  let t = 0;
+  const feed = (pinch) =>
+    c.sample({ p: [100, 200], scale: 0.1, pinch }, (t += 34));
+  feed(0.75);
+  assert.equal(feed(0.35), "hover");
+  assert.equal(feed(0.75), "hover");
+  feed(0.405);
+  assert.equal(feed(0.405), "down");
+  assert.equal(feed(0.5), "drag");
+  assert.equal(feed(0.65), "freeze");
+  assert.equal(feed(0.48), "drag");
+  feed(0.64);
+  feed(0.64);
+  assert.equal(feed(0.7), "up");
+  c.interrupt();
+  for (let i = 0; i < 10; i++) assert.equal(feed(0.24), undefined);
 });

@@ -1,10 +1,15 @@
+import { pinchClose, pinchOpen, pinchRatio } from "./engine.ts";
 import { screenMap, type Quad } from "./screen-map.ts";
 import type { PhonePacket } from "./phone.ts";
 type P = [number, number];
 export type Sample = { p: P; scale: number; pinch: number };
 const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function finger(frame: PhonePacket, quad: Quad): Sample | undefined {
+export function finger(
+  frame: PhonePacket,
+  quad: Quad,
+  displayWidth = 960,
+): Sample | undefined {
   const pts = frame.hands[0]?.points;
   if (
     !pts ||
@@ -26,15 +31,20 @@ export function finger(frame: PhonePacket, quad: Quad): Sample | undefined {
     index = len(5, 6) + len(6, 7) + len(7, 8);
   if (Math.min(span, palm, index) < 0.025 || Math.max(span, palm, index) > 0.75)
     return;
-  const { point, perspective } = screenMap(quad)(pts[8][0], pts[8][1]);
+  const {
+    point,
+    perspective,
+    span: screenWidth,
+  } = screenMap(quad, aspect)(pts[8][0], pts[8][1]);
   if (!point.every(Number.isFinite) || !(perspective > 0.3 && perspective < 3))
     return;
   // Approximate distance from apparent bone lengths, correcting for the
   // perspective of the display and fingertip depth relative to the wrist.
   const scale =
-    (((span + palm + index) / 3) * perspective) /
+    (((span + palm + index) / 3) * perspective * (displayWidth / 960)) /
+    screenWidth /
     (1 + Math.max(-0.42, Math.min(0.42, pts[8][2])));
-  return { p: point, scale, pinch: len(4, 8, 0) / span };
+  return { p: point, scale, pinch: pinchRatio(pts, frame.width, frame.height) };
 }
 
 const median = (values: number[]) =>
@@ -54,6 +64,8 @@ export class Contact {
   private range = 0;
   private armed = false;
   private filtered?: number;
+  private lastTime = 0;
+  private invalidSince?: number;
   readonly assist: boolean;
   constructor(assist = false) {
     this.assist = assist;
@@ -62,6 +74,8 @@ export class Contact {
   interrupt() {
     this.held = this.armed = false;
     this.filtered = undefined;
+    this.lastTime = 0;
+    this.invalidSince = undefined;
     this.since = null;
     this.samples = [];
     this.progress = 0;
@@ -77,7 +91,12 @@ export class Contact {
     return this.samples.length >= 4 && this.progress >= 1;
   }
   point(s: Sample): P {
-    return [s.p[0] + this.offset[0], s.p[1] + this.offset[1]];
+    // Keep the centre correction while tapering it to zero at the edges.
+    return s.p.map((v, i) => {
+      const extent = i === 0 ? 960 : 540;
+      const weight = Math.max(0, Math.min(1, Math.min(v, extent - v) / 120));
+      return v + this.offset[i] * weight;
+    }) as P;
   }
   sample(s: Sample, t: number) {
     this.progress = 0;
@@ -125,25 +144,33 @@ export class Contact {
       : (s.scale - this.surface) / this.range;
     if (!this.assist && (raw < -0.75 || !Number.isFinite(raw))) {
       this.since = null;
+      this.invalidSince ??= t;
+      if (this.held && t - this.invalidSince < 100) return "freeze";
       return "invalid";
     }
+    this.invalidSince = undefined;
+    const dt = Math.max(8, Math.min(100, t - this.lastTime));
+    this.lastTime = t;
+    const alpha = 1 - Math.exp(-dt / 21);
     this.filtered =
-      this.filtered === undefined ? raw : 0.7 * raw + 0.3 * this.filtered;
-    const down = this.assist ? s.pinch < 0.36 : this.filtered < 0.26;
-    const up = this.assist ? s.pinch > 0.52 : this.filtered > 0.57;
+      this.filtered === undefined
+        ? raw
+        : this.filtered + alpha * (raw - this.filtered);
+    const down = this.assist ? s.pinch <= pinchClose : this.filtered < 0.26;
+    const up = this.assist ? s.pinch >= pinchOpen : this.filtered > 0.57;
     if (!this.armed) {
       if (up) this.armed = true;
       return;
     }
     if (this.held ? up : down) {
       this.since ??= t;
-      if (t - this.since >= (this.held ? 40 : 55)) {
+      if (t - this.since >= (this.held ? 36 : 32)) {
         this.since = null;
         this.held = !this.held;
         return this.held ? "down" : "up";
       }
     } else this.since = null;
-    if (this.held && raw > 0.36) return "freeze";
+    if (this.held && (this.assist ? up : raw > 0.36)) return "freeze";
     return this.held ? "drag" : "hover";
   }
 }

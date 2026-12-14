@@ -1,6 +1,6 @@
 import { handAxes } from "./mount.ts";
 import { steadyPoint, PinchAnchor } from "./precision.ts";
-import { CameraGrip } from "./engine.ts";
+import { CameraGrip, pinchRatio, pinchOpen } from "./engine.ts";
 import { skeleton, pinchCue } from "./input.ts";
 import { $, dist, type P } from "./scene.ts";
 import type { PhonePacket } from "./phone.ts";
@@ -91,8 +91,7 @@ function handSample(hand: Hand, w: number, h: number) {
     pts,
     span,
     u: [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2] as P,
-    pinch:
-      pixels(4, 8) / Math.max(span, Math.min(span * 1.23, pixels(0, 9) * 0.88)),
+    pinch: pinchRatio(pts, w, h),
     tilt: Math.atan2((pts[17][2] - pts[5][2]) * w, span),
   };
 }
@@ -197,7 +196,7 @@ export function remoteHands(ui: Hooks) {
 
     if (quad.length === 4 && !paused && !hands.length) {
       missingAt ??= now;
-      if (now - missingAt < 100) return;
+      if (now - missingAt < 160) return;
     }
     if (!hands.length) {
       if (!paused) resetGrip();
@@ -219,8 +218,8 @@ export function remoteHands(ui: Hooks) {
     }
     if (missingAt !== null) {
       const unsafe =
-        now - missingAt > 115 ||
-        (grip.phase === "held" && hand.pinch >= 0.48) ||
+        now - missingAt > 175 ||
+        (grip.phase === "held" && hand.pinch >= pinchOpen) ||
         (smoothed && dist(smoothed, mapPoint(hand.u, quad)) > 90);
       missingAt = null;
       if (unsafe) {
@@ -254,7 +253,7 @@ export function remoteHands(ui: Hooks) {
         resetGrip();
         return;
       }
-      if (grip.phase === "ready" && hand.pinch >= 0.48) {
+      if (grip.phase === "ready" && hand.pinch >= pinchOpen) {
         samples.push(hand.u);
         if (samples.length > 8) samples.shift();
       }
@@ -344,17 +343,17 @@ export function remoteHands(ui: Hooks) {
       hover = point;
       held = null;
       if (!active) return;
-    } else if (grip.phase === "ready" && hand.pinch >= 0.48) hover = point;
-    else if (grip.phase === "held" && hand.pinch < 0.48) held = cursor;
+    } else if (grip.phase === "ready" && hand.pinch >= pinchOpen) hover = point;
+    else if (grip.phase === "held" && hand.pinch < pinchOpen) held = cursor;
     const aim =
-      grip.phase === "ready" && hand.pinch < 0.48 && hover
+      grip.phase === "ready" && hand.pinch < pinchOpen && hover
         ? hover
-        : grip.phase === "held" && hand.pinch >= 0.48 && held
+        : grip.phase === "held" && hand.pinch >= pinchOpen && held
           ? held
           : grip.phase === "held"
             ? cursor
             : point;
-    ui.aim(aim, true, grip.phase === "held" && hand.pinch < 0.48);
+    ui.aim(aim, true, grip.phase === "held" && hand.pinch < pinchOpen);
     if (other)
       skeleton(
         ui.ctx,
@@ -364,7 +363,7 @@ export function remoteHands(ui: Hooks) {
         w,
         h,
         other.span,
-        0.65,
+        0.25,
       );
     skeleton(
       ui.ctx,
@@ -374,8 +373,9 @@ export function remoteHands(ui: Hooks) {
       w,
       h,
       hand.span,
-      grip.phase === "held" ? 0.55 : 0.72,
+      grip.phase === "held" ? 0.18 : 0.32,
       p.compact,
+      true,
     );
     pinchCue(ui.ctx, aim, grip.phase === "held", hand.pinch);
     $("tracking").textContent =

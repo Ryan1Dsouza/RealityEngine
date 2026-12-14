@@ -1,6 +1,7 @@
 import { marks, type Quad } from "./screen-map.ts";
 import { Contact, finger } from "./contact.ts";
-import { steadyPoint } from "./precision.ts";
+import { pinchOpen } from "./engine.ts";
+import { PinchAnchor, steadyPoint } from "./precision.ts";
 import type { PhonePacket } from "./phone.ts";
 import type { projects } from "./projects.ts";
 import { $, type P, dist } from "./scene.ts";
@@ -21,6 +22,7 @@ export function screenTouch(
       <span id="touchNote" role="status"></span>
       <button id="touchRetry">Calibrate</button>
       <button id="touchAssist">Use pinch</button>
+      <button id="touchFull">Full screen</button>
       <button id="touchExit">Exit</button>
     </div>`;
   marks.forEach(([x, y], i) => {
@@ -35,7 +37,12 @@ export function screenTouch(
   const setup = $("touchSetup"),
     title = setup.querySelector("h2")!,
     detail = setup.querySelector("p")!;
-  let contact = new Contact(),
+  const anchor = new PinchAnchor();
+  let surface = new Contact(),
+    contact = surface,
+    session = false,
+    ownsFull = false,
+    hover: P | null = null,
     active = false,
     last = 0,
     received = 0;
@@ -47,7 +54,9 @@ export function screenTouch(
   function cancel() {
     studio.cancel();
     contact.interrupt();
-    previous = press = null;
+    previous = press = hover = null;
+    anchor.reset();
+    ctx.clearRect(0, 0, 960, 540);
     data.contact = "";
     $("touchGuide").hidden = $("touchTip").hidden = true;
   }
@@ -60,14 +69,23 @@ export function screenTouch(
     if ($("touchNote").textContent !== note) $("touchNote").textContent = note;
     $("touchTarget").hidden = heading === "" || !reference;
   }
-  function reset(assist = false) {
+  function reset(assist = false, fresh = true) {
     cancel();
-    contact = new Contact(assist);
+    if (fresh) surface = new Contact();
+    contact = assist ? new Contact(true) : surface;
     reference = undefined;
     last = 0;
     lostAt = undefined;
     $("touchAssist").textContent = assist ? "Use touch" : "Use pinch";
     data.touchMode = assist ? "pinch" : "surface";
+    if (contact.phase === "ready") {
+      message(
+        assist
+          ? "Open your fingers, then pinch to grab."
+          : "Lift your finger to resume.",
+      );
+      return;
+    }
     message(
       "Screen touch · Wi-Fi",
       "Frame the four pink squares",
@@ -79,21 +97,41 @@ export function screenTouch(
     layer.hidden = false;
     received = performance.now();
     studio.setRemoteMotion({ roll: 0, tilt: 0, height: 40, second: null });
-    reset();
+    reset(session && contact.assist, !session);
+    session = true;
+    window.dispatchEvent(new Event("resize"));
   }
   function stop() {
+    pause();
+    session = false;
+    if (ownsFull && document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    ownsFull = false;
+  }
+  function pause() {
     if (!active) return;
     active = false;
     cancel();
     layer.hidden = true;
+    window.dispatchEvent(new Event("resize"));
     delete data.touchMode;
     delete data.screen;
     delete data.contact;
   }
   function missing(now: number, hand: boolean) {
     lostAt ??= now;
-    if (now - lostAt > 140) cancel();
-    else if (contact.phase === "ready" && data.screen === "ready") return;
+    if (now - lostAt > 200) {
+      if (previous || contact.held || !contact.waiting) cancel();
+    } else if (contact.phase === "ready") return;
+    if (contact.phase === "ready") {
+      message(
+        hand
+          ? "Show your thumb and index finger"
+          : "Uncover the pink squares to resume",
+      );
+      $("tracking").textContent = "Paused";
+      return;
+    }
     $("touchGuide").hidden = $("touchTip").hidden = true;
     if (!hand) {
       message(
@@ -102,9 +140,7 @@ export function screenTouch(
         "Check that the phone is steady and the camera can see the whole display.",
       );
       $("touchTarget").hidden = true;
-    } else if (contact.phase === "ready")
-      message("Point one index finger at the screen");
-    else if (contact.phase === "touch")
+    } else if (contact.phase === "touch")
       message(
         "Screen found",
         "Touch the centre dot",
@@ -132,25 +168,27 @@ export function screenTouch(
       missing(now, false);
       return;
     }
-    if (reference && q.some((point, i) => dist(point, reference![i]) > 0.045))
-      reset(contact.assist);
-    reference ??= q;
-    const sample = finger(p, q);
+    reference = q;
+    const sample = finger(p, q, innerWidth);
     if (!sample) {
       missing(now, true);
       return;
     }
     if (lostAt !== undefined) {
       if (
-        now - lostAt > 135 ||
-        (press && dist(press, contact.point(sample)) > 60)
+        now - lostAt > 200 ||
+        (press &&
+          (dist(press, contact.point(sample)) > 90 ||
+            (contact.assist && sample.pinch >= pinchOpen)))
       )
         cancel();
       lostAt = undefined;
     }
     const point = contact.point(sample);
     const outside =
-      point[0] < -12 || point[0] > 972 || point[1] < -12 || point[1] > 552;
+      point[0] < -24 || point[0] > 984 || point[1] < -24 || point[1] > 564;
+    point[0] = Math.max(0, Math.min(960, point[0]));
+    point[1] = Math.max(0, Math.min(540, point[1]));
     const event = contact.sample(sample, p.tMs);
     if (
       outside &&
@@ -214,24 +252,37 @@ export function screenTouch(
     }
     if (outside && event === "hover") {
       ctx.clearRect(0, 0, 960, 540);
-      previous = null;
+      previous = hover = null;
       message("Move your finger back over the circuit");
       return;
     }
     if (
       event !== "freeze" &&
       event !== "up" &&
+      press &&
       previous &&
       dist(previous, point) > 280
     ) {
       cancel();
       return;
     }
+    // Remember the socket before the thumb closes and hold position on release.
+    const frozen = (event === "freeze" || event === "up") && press;
+    const filtered =
+      frozen && previous ? previous : steadyPoint(previous, point, dt, true);
+    previous = filtered;
+    if (contact.assist) {
+      if (event === "hover" && sample.pinch >= pinchOpen) hover = filtered;
+      if (event === "down") anchor.grab(filtered, hover);
+    }
     const cursor =
-      (event === "freeze" || event === "up") && press
-        ? press
-        : steadyPoint(previous, point, dt);
-    previous = cursor;
+      frozen ||
+      (contact.assist &&
+      event === "hover" &&
+      hover &&
+      dist(hover, filtered) < 64
+        ? hover
+        : anchor.at(filtered));
     if (event === "down") {
       press = cursor;
       studio.begin(cursor);
@@ -239,7 +290,8 @@ export function screenTouch(
     if (event === "drag") press = cursor;
     if (event === "up" && press) {
       studio.end(press, true);
-      press = null;
+      anchor.reset();
+      press = hover = null;
       if (!active || !studio.active()) return;
     }
     const aim = press ?? cursor;
@@ -247,7 +299,13 @@ export function screenTouch(
     const state = press ? "Touch" : "Hover";
     data.contact = state;
     $("tracking").textContent = state;
-    if (contact.assist)
+    if (data.labMode === "selected")
+      message(
+        contact.assist
+          ? "Aim at a socket. Pinch again to place."
+          : "Aim at a socket. Touch again to place.",
+      );
+    else if (contact.assist)
       message(
         press
           ? "Open your fingers to drop"
@@ -269,7 +327,24 @@ export function screenTouch(
     ctx.stroke();
     ctx.restore();
   }
-  $("touchAssist").onclick = () => reset(!contact.assist);
+  const full = $("touchFull");
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        await document.documentElement.requestFullscreen();
+        ownsFull = true;
+      }
+    } catch {
+      full.hidden = true;
+    }
+  };
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) ownsFull = false;
+    full.textContent = document.fullscreenElement ? "Windowed" : "Full screen";
+  });
+  $("touchAssist").onclick = () => reset(!contact.assist, false);
   $("touchRetry").onclick = () => reset();
   $("touchExit").onclick = exit;
   document.addEventListener("visibilitychange", () => {
@@ -279,6 +354,11 @@ export function screenTouch(
     if (active && performance.now() - received > 360 && last) {
       cancel();
       last = 0;
+      if (contact.phase === "ready") {
+        message("Camera paused. Keep the phone camera open to resume.");
+        $("tracking").textContent = "Paused";
+        return;
+      }
       message(
         "Tracking paused",
         "Check your phone",
@@ -287,5 +367,5 @@ export function screenTouch(
       $("touchTarget").hidden = true;
     }
   }, 100);
-  return { packet, start, stop };
+  return { packet, start, pause, stop };
 }

@@ -68,10 +68,24 @@ export function solve(c: Circuit): Result {
   return stop("open", 0);
 }
 
+// Measure in image pixels so the same gesture works in portrait or landscape.
+// The wrist-to-knuckle baseline helps when a turned palm looks narrow.
+// Compact Bluetooth packets only carry the knuckles and pinch tips.
+export const pinchClose = 0.42,
+  pinchOpen = 0.54;
+export function pinchRatio(pts: number[][], w: number, h: number) {
+  const length = (i: number, j: number) =>
+    Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
+  const span = length(5, 17);
+  const base = Math.max(span, Math.min(span * 1.45, length(0, 9) * 0.88));
+  return base > 0 ? length(4, 8) / base : Infinity;
+}
+
 export class Grip {
   private gapLimit: number;
   protected pinchLimit: number;
   private dwell: number;
+  protected openLimit = 0.48;
   constructor(gapLimit = 150, pinchLimit = 0.26, dwell = 60) {
     this.gapLimit = gapLimit;
     this.pinchLimit = pinchLimit;
@@ -97,7 +111,9 @@ export class Grip {
     this.last = t;
     if (!lost && ratio !== null) {
       const ok =
-        this.phase === "ready" ? ratio <= this.pinchLimit : ratio >= 0.48;
+        this.phase === "ready"
+          ? ratio <= this.pinchLimit
+          : ratio >= this.openLimit;
       if (!ok) this.since = null;
       else {
         this.since ??= t;
@@ -119,10 +135,11 @@ export class Grip {
 export class CameraGrip extends Grip {
   private closest = Infinity;
   constructor(gap = 235) {
-    super(gap, 0.395, 32);
+    super(gap, pinchClose, 30);
+    this.openLimit = pinchOpen;
   }
   learnAgain() {
-    this.pinchLimit = 0.395;
+    this.pinchLimit = pinchClose;
     this.closest = Infinity;
     this.reset();
   }
@@ -133,8 +150,8 @@ export class CameraGrip extends Grip {
       if (this.phase === "held") this.closest = Math.min(this.closest, ratio);
       if (event === "release" && Number.isFinite(this.closest))
         this.pinchLimit = Math.min(
-          0.395,
-          Math.max(0.325, this.closest + 0.105),
+          pinchClose,
+          Math.max(0.38, this.closest + 0.105),
         );
     }
     return event;

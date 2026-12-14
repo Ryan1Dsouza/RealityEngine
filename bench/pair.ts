@@ -93,7 +93,7 @@ export function pairPhone(
     } else if (!connected && linked) {
       clearFrames();
       usingPhone = false;
-      surface.stop();
+      surface.pause();
       hand.stop();
       studio.useRemote(false);
       $("tracking").textContent = text;
@@ -103,7 +103,8 @@ export function pairPhone(
   }
   function receive(packet: PhonePacket) {
     if (!linked || !studio.active()) return;
-    if (usingPhone) queueFrame(packet);
+    if (usingPhone && screenMode) surface.packet(packet);
+    else if (usingPhone) queueFrame(packet);
     else if (packet.reset) hand.stop();
   }
   let method = 0;
@@ -188,7 +189,11 @@ export function pairPhone(
   $("pairPhone").onclick = open;
   $("closePair").onclick = close;
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && (!panel.hidden || (linked && screenMode)))
+    if (
+      e.key === "Escape" &&
+      !document.fullscreenElement &&
+      (!panel.hidden || (linked && screenMode))
+    )
       close();
   });
   window.addEventListener("pagehide", () => peer?.close());
@@ -203,7 +208,7 @@ export function pairPhone(
       if (screenMode) surface.start();
       else hand.resume();
     } else {
-      if (screenMode) surface.stop();
+      if (screenMode) surface.pause();
       else hand.suspend();
       $("tracking").textContent = "Mouse · phone paired";
     }

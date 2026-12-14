@@ -41,7 +41,9 @@ function bootStudio() {
   function resize() {
     stage.style.transform =
       "translate(-50%,-50%) scale(" +
-      Math.min(innerWidth / 960, innerHeight / 540) +
+      (document.getElementById("touchLayer")?.hidden === false
+        ? [innerWidth / 960, innerHeight / 540].join(",")
+        : Math.min(innerWidth / 960, innerHeight / 540)) +
       ")";
   }
   resize();

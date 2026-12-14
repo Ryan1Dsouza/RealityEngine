@@ -157,6 +157,7 @@ export function seated(
   }
   function render(message?: string) {
     cancelAnimationFrame(frame);
+    recent = undefined;
     lock.reset();
     selected = confirming = flipped = false;
     lastDraw = suggested = "";
@@ -259,7 +260,23 @@ export function seated(
     return socket;
   }
   type Pick = { kind: Carry["kind"]; from?: string; anchor: P; label: string };
-  function pick(p: P): Pick | undefined {
+  let recent: { at: number; point: P; hit: Pick } | undefined;
+  function candidate(p: P, hand: boolean) {
+    const hit = pick(p, hand);
+    // A closing hand can shift the tracked point just off a thin wire.
+    // A new, directly hit target always wins over the remembered one.
+    if (
+      hand &&
+      !hit &&
+      recent &&
+      performance.now() - recent.at < 160 &&
+      dist(p, recent.point) < 23
+    )
+      return recent.hit;
+    recent = hand && hit ? { at: performance.now(), point: p, hit } : undefined;
+    return hit;
+  }
+  function pick(p: P, hand: boolean): Pick | undefined {
     const { c } = state;
     const options: Pick[] = [];
     const add = (
@@ -296,7 +313,7 @@ export function seated(
     }
     if (options.length)
       return options.sort((a, b) => dist(a.anchor, p) - dist(b.anchor, p))[0];
-    const cable = view.cableAt(p);
+    const cable = view.cableAt(p, hand ? 23 : 16);
     if (cable)
       return {
         ...cable,
@@ -307,9 +324,9 @@ export function seated(
     if (Math.abs(p[0] - centre[0]) < 21 && Math.abs(p[1] - centre[1]) < 125)
       return { kind: "board", anchor: [centre[0], p[1]], label: "Lift board" };
   }
-  function hover(p: P) {
+  function hover(p: P, hand: boolean) {
     if (state.c.power || p[1] < 75 || p[1] > 450) return;
-    const hit = pick(p);
+    const hit = candidate(p, hand);
     if (!hit) return;
     const [x, y] = hit.anchor;
     ctx.save();
@@ -320,14 +337,21 @@ export function seated(
     ctx.stroke();
     ctx.font = "bold 16px system-ui";
     ctx.textAlign = "center";
-    const w = ctx.measureText(hit.label).width + 22,
-      top = Math.max(66, y - 70);
+    // In screen mode the real hand may hide the part. Keep its name
+    // and the action on the opposite side, like the socket detail view.
+    const touch = hand && data.touchMode;
+    const label = touch
+      ? (touch === "pinch" ? "Pinch" : "Touch") + "  |  " + hit.label
+      : hit.label;
+    const w = ctx.measureText(label).width + 22,
+      left = touch ? (p[0] < 480 ? 806 : 149) : x,
+      top = touch ? 78 : Math.max(66, y - 70);
     ctx.fillStyle = "#0b3035";
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, top, w, 29, 7);
+    ctx.roundRect(left - w / 2, top, w, 29, 7);
     ctx.fill();
     ctx.fillStyle = "#a5ffe0";
-    ctx.fillText(hit.label, x, top + 20);
+    ctx.fillText(label, left, top + 20);
     ctx.restore();
   }
   function begin(p: P, roll: number, hand: boolean) {
@@ -340,7 +364,7 @@ export function seated(
     }
     cancel();
     if (state.c.power) return tell("Turn power off before moving parts.");
-    const hit = pick(p);
+    const hit = candidate(p, hand);
     if (!hit) {
       render();
       return;
@@ -380,7 +404,7 @@ export function seated(
       return;
     }
     if (!held) {
-      hover(p);
+      hover(p, hand);
       return;
     }
     if (confirming || (!selected && hand && !hold)) {

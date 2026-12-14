@@ -4,12 +4,17 @@ const distance = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // Strong damping around a stationary fingertip. Follow broad sweeps without
 // buffering old frames, even when the phone's inference rate changes.
-export function steadyPoint(previous: P | null, raw: P, dt: number): P {
+export function steadyPoint(
+  previous: P | null,
+  raw: P,
+  dt: number,
+  surface = false,
+): P {
   if (!previous) return raw;
   const gap = distance(previous, raw);
   if (gap < 2.6) return previous;
   const speed = Math.min(1, Math.max(0, (gap - 9) / 22));
-  const tau = 0.084 - 0.075 * speed;
+  const tau = surface ? 0.048 - 0.041 * speed : 0.084 - 0.075 * speed;
   const alpha = Math.min(
     0.95,
     1 - Math.exp(-Math.min(0.1, Math.max(0.008, dt)) / tau),

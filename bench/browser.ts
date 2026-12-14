@@ -21,9 +21,9 @@ async function loadModel() {
     },
     runningMode: "VIDEO",
     numHands: 1,
-    minHandDetectionConfidence: 0.5,
-    minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    minHandDetectionConfidence: 0.42,
+    minHandPresenceConfidence: 0.42,
+    minTrackingConfidence: 0.42,
   });
 }
 

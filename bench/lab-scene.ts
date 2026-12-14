@@ -412,8 +412,8 @@ export function labScene() {
   const arcs = new Map<T.Group, T.CubicBezierCurve3>();
   const projections = new Map<string, P>();
   const cables = new Map<string, P[]>();
-  function cableAt(p: P) {
-    let best = 16,
+  function cableAt(p: P, radius = 16) {
+    let best = radius,
       hit: { from: string; anchor: P } | undefined;
     for (const [from, points] of cables) {
       for (let i = 1; i < points.length; i++) {

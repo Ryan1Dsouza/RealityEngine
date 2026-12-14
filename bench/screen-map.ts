@@ -10,7 +10,7 @@ const distance = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // Project a camera point into the 960 x 540 workbench. The inverse of
 // the square-to-quadrilateral transform handles an oblique camera.
-export function screenMap([a, b, c, d]: Quad) {
+function transform([a, b, c, d]: Quad) {
   const dx = b[0] - c[0],
     dy = b[1] - c[1],
     ex = d[0] - c[0],
@@ -24,6 +24,30 @@ export function screenMap([a, b, c, d]: Quad) {
     ay = b[1] - a[1] + g * b[1];
   const bx = d[0] - a[0] + h * d[0],
     by = d[1] - a[1] + h * d[1];
+  return { ax, ay, bx, by, g, h, a };
+}
+
+export function screenBounds(q: Quad): Quad {
+  const { ax, ay, bx, by, g, h, a } = transform(q);
+  return [
+    [0, 0],
+    [960, 0],
+    [960, 540],
+    [0, 540],
+  ].map(([x, y]) => {
+    const s = (x - 26) / 908,
+      t = (y - 88) / 364,
+      d = 1 + g * s + h * t;
+    return [(a[0] + ax * s + bx * t) / d, (a[1] + ay * s + by * t) / d];
+  }) as Quad;
+}
+
+export function screenMap(q: Quad, aspect = 1) {
+  const { ax, ay, bx, by, g, h, a } = transform(q);
+  // Apparent width of the marker baseline in units of the camera width.
+  // Correct for foreshortening with an approximate focal length. Dividing
+  // finger size by this span cancels zoom and camera-to-screen distance.
+  const span = Math.hypot(ax - g * 0.5, (ay - g * 0.5) * aspect, g * 0.85);
   return (x: number, y: number) => {
     const u = ax - g * x,
       v = ay - g * y,
@@ -35,6 +59,7 @@ export function screenMap([a, b, c, d]: Quad) {
     return {
       point: [26 + 908 * s, 88 + 364 * t] as P,
       perspective: 1 + g * s + h * t,
+      span,
     };
   };
 }
@@ -46,6 +71,8 @@ export class Markers {
   private stack = new Int32Array(0);
   private last?: Quad;
   private seen = -Infinity;
+  private supported = -Infinity;
+  private width = 0;
   count = 0;
   scan(
     rgba: Uint8ClampedArray,
@@ -53,7 +80,8 @@ export class Markers {
     h: number,
     t: number,
   ): Quad | undefined {
-    if (this.mask.length !== w * h) {
+    if (this.mask.length !== w * h || this.width !== w) {
+      this.width = w;
       this.mask = new Uint8Array(w * h);
       this.stack = new Int32Array(w * h);
       this.last = undefined;
@@ -139,16 +167,60 @@ export class Markers {
     this.count = Math.min(candidates.length, 4);
     let next: Quad | undefined;
     // Prefer stable matches if reflections or other screens enter the image.
-    if (this.last && t - this.seen < 950) {
-      const matches = this.last.map((p) =>
-        candidates.find((m) => distance(m.p, p) < 0.025),
-      );
-      if (matches.every(Boolean)) next = matches.map((m) => m!.p) as Quad;
-      else if (
-        matches.filter(Boolean).length >= 3 &&
-        matches.every((m, i) => !m || distance(m.p, this.last![i]) < 0.006)
-      )
-        return this.last;
+    if (this.last && t - this.supported < 700) {
+      const last = this.last;
+      const matches = last.map((p) => {
+        let near = 0.066,
+          hit: (typeof candidates)[number] | undefined;
+        for (const m of candidates) {
+          const d = distance(m.p, p);
+          if (d < near) {
+            near = d;
+            hit = m;
+          }
+        }
+        return hit;
+      });
+      const visible = matches.flatMap((m, i) => (m ? [i] : []));
+      if (new Set(matches.filter(Boolean)).size !== visible.length) return;
+      if (visible.length === 4) next = matches.map((m) => m!.p) as Quad;
+      else if (visible.length >= 2) {
+        // Fit motion against the last fully observed screen. Never use an
+        // inferred point as a measurement on the next frame.
+        const [i, j, k] = visible;
+        const basis = (a: P, b: P) => [(b[0] - a[0]) * w, (b[1] - a[1]) * h];
+        const past = last[i],
+          current = matches[i]!.p;
+        const [x, y] = basis(past, last[j]),
+          [u, v] = basis(current, matches[j]!.p);
+        let r = -y,
+          s = x,
+          m = -v,
+          n = u;
+        if (k !== undefined) {
+          [r, s] = basis(past, last[k]);
+          [m, n] = basis(current, matches[k]!.p);
+        } else if (t - this.supported > 360) return;
+        const det = x * s - y * r;
+        if (Math.abs(det) < 1) return;
+        const estimate = last.map((p, index) => {
+          if (matches[index]) return matches[index]!.p;
+          const [a, b] = basis(past, p);
+          const f = (a * s - b * r) / det,
+            g = (b * x - a * y) / det;
+          return [
+            current[0] + (f * u + g * m) / w,
+            current[1] + (f * v + g * n) / h,
+          ];
+        }) as Quad;
+        if (
+          !validScreen(estimate) ||
+          estimate.some((p, i) => distance(p, last[i]) > 0.085)
+        )
+          return;
+        if (visible.length === 3) this.supported = t;
+        return estimate;
+      }
     }
     if (!next) {
       const first = candidates.find((m) => m.white);
@@ -164,18 +236,27 @@ export class Markers {
     }
     if (!validScreen(next)) return;
     const prev = this.last;
-    if (
-      prev &&
-      t - this.seen < 950 &&
-      next.every((p, i) => distance(p, prev[i]) < 0.012)
-    ) {
-      next = next.map(([x, y], i) => [
-        0.72 * prev[i][0] + 0.28 * x,
-        0.72 * prev[i][1] + 0.28 * y,
-      ]) as Quad;
+    if (prev && t - this.seen < 950) {
+      // Do not low-pass pan motion independently from the fingertip. Only
+      // damp subpixel noise and the residual wobble of individual markers.
+      const dx = next.reduce((n, p, i) => n + p[0] - prev[i][0], 0) / 4;
+      const dy = next.reduce((n, p, i) => n + p[1] - prev[i][1], 0) / 4;
+      const gain = Math.min(1, Math.hypot(dx * w, dy * h) / 1.3);
+      next = next.map(([x, y], i) => {
+        const u = prev[i][0] + dx,
+          v = prev[i][1] + dy;
+        const a = Math.min(
+          1,
+          0.32 + Math.hypot((x - u) * w, (y - v) * h) * 0.39,
+        );
+        return [
+          u + dx * (gain - 1) + (x - u) * a,
+          v + dy * (gain - 1) + (y - v) * a,
+        ];
+      }) as Quad;
     }
     this.last = next;
-    this.seen = t;
+    this.seen = this.supported = t;
     return next;
   }
 }
