@@ -1,3 +1,4 @@
+import { validScreen, type Quad } from "./screen-map.ts";
 import type { PhonePacket } from "./phone.ts";
 
 // Header: sequence, camera epoch, source timestamp (ms), width, height.
@@ -5,7 +6,9 @@ import type { PhonePacket } from "./phone.ts";
 const header = 20;
 const stride = 64;
 export function encode(packet: PhonePacket, sequence: number, epoch: number) {
-  const bytes = new ArrayBuffer(header + stride * 4 * packet.hands.length);
+  const bytes = new ArrayBuffer(
+    header + stride * 4 * packet.hands.length + (packet.screen ? 32 : 0),
+  );
   const meta = new DataView(bytes);
   meta.setUint32(0, sequence);
   meta.setUint32(4, epoch);
@@ -26,10 +29,19 @@ export function encode(packet: PhonePacket, sequence: number, epoch: number) {
       }
     }
   }
+  if (packet.screen) {
+    for (const point of packet.screen)
+      for (const v of point) {
+        meta.setFloat32(at, v);
+        at += 4;
+      }
+  }
   return bytes;
 }
 export function decode(bytes: ArrayBuffer) {
-  const count = (bytes.byteLength - header) / (4 * stride);
+  // Optional trailer has four normalized screen marker positions.
+  const trailer = (bytes.byteLength - header) % (4 * stride) === 32 ? 32 : 0;
+  const count = (bytes.byteLength - header - trailer) / (4 * stride);
   if (!Number.isInteger(count) || count < 0 || count > 2) return null;
   const view = new DataView(bytes);
   const hands: PhonePacket["hands"] = [];
@@ -51,7 +63,15 @@ export function decode(bytes: ArrayBuffer) {
       points,
     });
   }
+  const screen = trailer
+    ? (Array.from({ length: 4 }, (_, i) => [
+        view.getFloat32(at + i * 8),
+        view.getFloat32(at + i * 8 + 4),
+      ]) as Quad)
+    : undefined;
+  if (screen && !validScreen(screen)) return null;
   return {
+    ...(screen ? { screen } : {}),
     hands,
     seq: view.getUint32(0),
     cameraEpoch: view.getUint32(4),

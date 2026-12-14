@@ -107,7 +107,7 @@ export function seated(
       return [
         "REPAIR",
         ["A5"],
-        "Pinch and release over the blue wire. Move to A5, then pinch again.",
+        "Move the blue wire from A6 to A5. Lift your finger or open your pinch to drop it.",
       ];
     }
     if (savedBuild && !c.power && solve({ ...c, power: true }).status === "lit")

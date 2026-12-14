@@ -16,10 +16,13 @@ import { phone } from "./phone.ts";
 declare const __LAB_WEB__: boolean;
 
 const controllerKey = __LAB_WEB__
-  ? location.hash.match(/^#controller=([a-f0-9]{64})$/)?.[1]
+  ? location.hash.match(/^#controller=([a-f0-9]{64})(?:&screen)?$/)?.[1]
   : undefined;
 if (controllerKey) {
-  const panel = phone((packet) => peer.send(packet));
+  const panel = phone(
+    (packet) => peer.send(packet),
+    location.hash.endsWith("&screen"),
+  );
   const peer = link(controllerKey, false, {
     status: panel.status,
     latency: panel.latency,

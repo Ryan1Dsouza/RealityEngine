@@ -1076,3 +1076,132 @@ h3 {
 #welcome .copy #computerStart {
   background: #cde2f6;
 }
+
+#welcome .copy #screenStart {
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: #a6efd3;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#welcome .copy #screenStart span {
+  font-weight: 400;
+}
+#welcome .copy #screenStart:not([hidden]) ~ #availability:empty {
+  display: none;
+}
+.pairCopy .methods button {
+  font-size: 14px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+#touchLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 17;
+}
+.screenMark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  background: #ff00dd;
+  box-shadow: 0 0 0 5px #05090b;
+  display: grid;
+  place-items: center;
+}
+.screenMark i {
+  background: white;
+  width: 16px;
+  height: 16px;
+}
+#touchSetup {
+  position: absolute;
+  inset: 0;
+  background: #0d2028f7;
+  text-align: center;
+  padding-top: 108px;
+  pointer-events: auto;
+}
+#touchSetup h2 {
+  font-size: 29px;
+  margin: 0 0 8px;
+}
+#touchSetup p {
+  line-height: 1.45;
+  font-size: 17px;
+  max-width: 490px;
+  margin: auto;
+  color: #c7dadf;
+}
+#touchTarget {
+  position: absolute;
+  left: 480px;
+  top: 270px;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: #ffd5a2;
+  transform: translate(-50%, -50%);
+  outline: 2px solid #ffb46c;
+  outline-offset: 22px;
+  box-shadow: 0 0 0 14px #654831;
+}
+#touchTarget.near {
+  background: white;
+  outline-color: #7df5c8;
+  box-shadow: 0 0 0 14px #1f755c;
+}
+#touchBar {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 5px 7px 5px 13px;
+  border: 1px solid #497078;
+  border-radius: 12px;
+  background: #0e222cee;
+  color: #cfeadc;
+  font-size: 14px;
+}
+#touchBar button {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 13px;
+}
+#touchNote {
+  margin-right: 6px;
+}
+#touchTip {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e0faff;
+  background: #399cd9;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#touchGuide {
+  position: absolute;
+  top: 340px;
+  width: 100%;
+  font-size: 15px;
+  color: #cde5ed;
+}
+#touchGuide progress {
+  accent-color: #75ebc3;
+  width: 208px;
+  height: 9px;
+  margin: 0 auto 9px;
+  display: block;
+}

@@ -879,6 +879,11 @@ export function projects(
   });
   return {
     active,
+    openTouchRepair() {
+      openBench(true);
+      action("inspectLab");
+      action("runProject");
+    },
     begin,
     aim,
     end,

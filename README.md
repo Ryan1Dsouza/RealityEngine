@@ -6,6 +6,15 @@ Build a circuit with your hands in front of a camera. Grab a virtual breadboard,
 
 ![A three-LED traffic light running on the virtual breadboard](evidence/projects-traffic.png)
 
+## Drag a wire on the laptop display
+
+1. Open **Screen touch via phone** on the laptop. Connect both devices to the same Wi-Fi, scan the QR code and tap **Start camera**.
+2. Prop the phone sideways, slightly off-centre, with its rear camera facing the display. Keep your pointing hand and all four pink markers in view.
+3. Rest your index fingertip lightly on the centre dot. When prompted, lift it about 10 cm towards the phone. Keep your hand in the same pointing pose.
+4. Touch the blue wire and wait for the orange dot. Slide to **A5** and lift. Choose **Power on** to light the LED.
+
+This experimental mode works inside the web studio. The phone sends hand landmarks and marker positions over WebRTC. Contact is estimated from changes in apparent hand size. A change in hand angle can look like a touch. Use **Calibrate** if you move the phone or **Use pinch** for explicit grab and release. Press Escape to disconnect.
+
 ## Look inside the breadboard
 
 On the laptop, choose **Computer camera** for the webcam or **Use phone camera** to pair a phone. For the webcam, show an open palm, try a pinch and set the top left and bottom right of your reach. A gold ring means the pinch registered.

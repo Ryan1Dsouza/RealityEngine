@@ -1,3 +1,4 @@
+import { Markers, type Quad } from "./screen-map.ts";
 import { Mount, orientHand } from "./mount.ts";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 
@@ -9,6 +10,7 @@ export type PhonePacket = {
   hands: Hand[];
   reset?: boolean;
   compact?: boolean;
+  screen?: Quad;
 };
 
 const markup = `
@@ -195,10 +197,25 @@ async function loadModel(numHands: number, delegate: "CPU" | "GPU") {
   );
 }
 
-export function phone(send: (packet: PhonePacket) => void) {
+export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
   document.title = "Hand camera · RealityEngine";
   document.body.className = "controller";
   document.body.innerHTML = markup;
+  if (screenMode) {
+    document.querySelector("#phonePanel h1")!.textContent = "Screen touch";
+    for (const id of [
+      "flipCamera",
+      "handCount",
+      "rotateCamera",
+      "mirrorCamera",
+    ])
+      element(id).style.display = "none";
+    element("recalibrate").style.gridColumn = "1 / -1";
+    element("phoneGuide").textContent = "Fit all four pink markers in view";
+    element("guide").querySelector("svg")!.style.display = "none";
+    document.querySelector("#phonePanel .privacy")!.textContent =
+      "Only finger and marker positions are sent. Video stays here.";
+  }
   const canvas = element("phoneView") as HTMLCanvasElement;
   const ctx = canvas.getContext("2d", { alpha: false })!;
   const startButton = element("startCamera"),
@@ -226,6 +243,14 @@ export function phone(send: (packet: PhonePacket) => void) {
     hint.dataset.error = String(error);
   }
   function describe() {
+    if (screenMode) {
+      lens.textContent = "Rear camera";
+      if (!session)
+        tell(
+          "Prop your phone sideways facing the laptop. Include the whole screen.",
+        );
+      return;
+    }
     lens.textContent =
       (front ? "Selfie camera" : overhead ? "Overhead" : "Rear camera") +
       ((turns + autoTurn) % 4
@@ -243,6 +268,7 @@ export function phone(send: (packet: PhonePacket) => void) {
     hands: Hand[],
     reset = false,
     captured = performance.now(),
+    screen?: Quad,
   ) {
     const tMs = Math.max(lastTime + 1, Math.round(captured));
     lastTime = tMs;
@@ -251,6 +277,7 @@ export function phone(send: (packet: PhonePacket) => void) {
       height: canvas.height,
       tMs,
       hands,
+      screen,
       ...(reset ? { reset: true } : {}),
     });
   }
@@ -368,6 +395,9 @@ export function phone(send: (packet: PhonePacket) => void) {
     count.hidden = false;
     element("guide").hidden = true;
 
+    const markers = new Markers();
+    const capture = document.createElement("canvas");
+    const scan = capture.getContext("2d", { willReadFrequently: true })!;
     let statsStart = performance.now(),
       frames = 0,
       processing = 0;
@@ -416,6 +446,20 @@ export function phone(send: (packet: PhonePacket) => void) {
               hand.points.length === 21 &&
               hand.points.every((p) => p.every(Number.isFinite)),
           );
+        let screen: Quad | undefined;
+        if (screenMode) {
+          if (w !== capture.width || h !== capture.height) {
+            capture.width = w;
+            capture.height = h;
+          }
+          scan.drawImage(video, 0, 0, w, h);
+          screen = markers.scan(
+            scan.getImageData(0, 0, w, h).data,
+            w,
+            h,
+            startTime,
+          );
+        }
         const pose = mount.frame(
           displayTurn(),
           hands[0]?.points,
@@ -448,7 +492,7 @@ export function phone(send: (packet: PhonePacket) => void) {
         }
         for (const hand of hands)
           hand.points = orientHand(hand.points, rotation, mirrored, w / h);
-        transmit(pose.paused ? [] : hands, false, startTime);
+        transmit(pose.paused ? [] : hands, false, startTime, screen);
         frames++;
         const now = performance.now();
         processing += now - startTime;
@@ -471,8 +515,27 @@ export function phone(send: (packet: PhonePacket) => void) {
         ctx.drawImage(video, -w / 2, -h / 2, w, h);
         ctx.restore();
         drawHands(ctx, hands);
-        const text =
-          (hands.length === 1 ? "1 hand" : hands.length + " hands") + rate;
+        if (screenMode) {
+          const msg = !connected
+            ? "Waiting for laptop..."
+            : screen
+              ? "Screen found. Follow the laptop prompts."
+              : "Keep all four pink markers in view. Move closer if needed.";
+          if (hint.textContent !== msg) tell(msg);
+          if (screen) {
+            ctx.strokeStyle = "#8dfada";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (const [x, y] of screen) ctx.lineTo(x * width, y * height);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        }
+        const text = screenMode
+          ? screen
+            ? "Screen locked"
+            : markers.count + " / 4 markers"
+          : (hands.length === 1 ? "1 hand" : hands.length + " hands") + rate;
         if (count.textContent !== text) count.textContent = text;
       } catch {
         if (!signal.aborted)
@@ -495,7 +558,7 @@ export function phone(send: (packet: PhonePacket) => void) {
     autoTurn = 0;
     overhead = learning = false;
     describe();
-    if (!front) {
+    if (!front && !screenMode) {
       watchMount(signal, mount);
       const api = window.DeviceMotionEvent as typeof DeviceMotionEvent & {
         requestPermission?: () => Promise<string>;

@@ -1,3 +1,4 @@
+import { screenTouch } from "./screen-touch.ts";
 import { bluetoothLink, bluetoothAvailable } from "./bluetooth.ts";
 import QRCode from "qrcode";
 import { $, type P } from "./scene.ts";
@@ -17,9 +18,10 @@ export function pairPhone(
     "https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.4.0/RealityEngine-0.4.0.apk";
   panel.innerHTML = `<article><div class="pairCopy">
  <h2>Connect your phone</h2>
- <div class="methods"><button id="wifiTab" aria-pressed="true">Wi-Fi</button><button id="bleTab" aria-pressed="false">Bluetooth</button></div>
+ <div class="methods"><button id="wifiTab" aria-pressed="true">Wi-Fi</button><button id="bleTab" aria-pressed="false">Bluetooth</button><button id="screenTab" aria-pressed="false">Screen touch</button></div>
  <div id="wifiGuide">
  <ol><li>Join the same Wi-Fi on both devices.</li><li>Scan the code with your phone.</li><li>Tap <b>Start camera</b> and show one hand.</li></ol>
+ <ol id="surfaceGuide" hidden><li>Join the same Wi-Fi. Scan this code.</li><li>Tap <b>Start camera</b>. Prop the phone sideways facing your laptop.</li><li>Frame the four pink squares and follow the laptop prompts.</li></ol>
  <a id="controllerUrl" target="_blank" rel="noopener noreferrer">Open camera link</a>
  </div>
  <div id="bleGuide" hidden>
@@ -40,6 +42,8 @@ export function pairPhone(
     cancel: studio.cancel,
     motion: studio.setRemoteMotion,
   });
+  const surface = screenTouch(studio, ctx, close);
+  let screenMode = false;
   let peer: { close: () => void } | undefined,
     linked = false,
     usingPhone = false;
@@ -60,7 +64,7 @@ export function pairPhone(
       const sample = latest;
       latest = undefined;
       if (sample && linked && usingPhone && studio.active())
-        hand.packet(sample);
+        (screenMode ? surface : hand).packet(sample);
     });
   }
   function close() {
@@ -69,6 +73,7 @@ export function pairPhone(
     peer?.close();
     peer = undefined;
     linked = usingPhone = false;
+    surface.stop();
     hand.stop();
     studio.useRemote(false);
     panel.hidden = true;
@@ -83,10 +88,12 @@ export function pairPhone(
       usingPhone = true;
       studio.useRemote(true);
       $("pairPhone").textContent = "Unlink";
-      hand.start();
+      if (screenMode) surface.start();
+      else hand.start();
     } else if (!connected && linked) {
       clearFrames();
       usingPhone = false;
+      surface.stop();
       hand.stop();
       studio.useRemote(false);
       $("tracking").textContent = text;
@@ -100,11 +107,15 @@ export function pairPhone(
     else if (packet.reset) hand.stop();
   }
   let method = 0;
-  function show(bluetooth: boolean) {
+  function show(bluetooth: boolean, touch = false) {
     close();
+    screenMode = touch;
+    $("screenTab").setAttribute("aria-pressed", String(touch));
+    $("wifiGuide").querySelector("ol")!.hidden = touch;
+    $("surfaceGuide").hidden = !touch;
     const id = ++method;
     panel.hidden = false;
-    $("wifiTab").setAttribute("aria-pressed", String(!bluetooth));
+    $("wifiTab").setAttribute("aria-pressed", String(!bluetooth && !touch));
     $("bleTab").setAttribute("aria-pressed", String(bluetooth));
     $("wifiGuide").hidden = bluetooth;
     $("bleGuide").hidden = !bluetooth;
@@ -130,7 +141,7 @@ export function pairPhone(
       }
       const key = makeKey(),
         url = new URL(location.href);
-      url.hash = "controller=" + key;
+      url.hash = "controller=" + key + (touch ? "&screen" : "");
       url.search = "";
       address = url.href;
       ($("controllerUrl") as HTMLAnchorElement).href = address;
@@ -163,12 +174,22 @@ export function pairPhone(
     studio.stopHands();
     show(false);
   }
+  $("screenStart").hidden = false;
+  $("welcome").querySelector(".copy p")!.textContent =
+    "Use a camera to pinch and move the blue wire. Or choose Screen touch to drag it directly on your laptop display.";
+  $("availability").textContent = "";
+  $("screenStart").onclick = () => {
+    studio.openTouchRepair();
+    show(false, true);
+  };
+  $("screenTab").onclick = () => show(false, true);
   $("wifiTab").onclick = () => show(false);
   $("bleTab").onclick = () => show(true);
   $("pairPhone").onclick = open;
   $("closePair").onclick = close;
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !panel.hidden) close();
+    if (e.key === "Escape" && (!panel.hidden || (linked && screenMode)))
+      close();
   });
   window.addEventListener("pagehide", () => peer?.close());
   studio.onHome(close);
@@ -179,9 +200,11 @@ export function pairPhone(
     studio.useRemote(usingPhone, true);
     if (usingPhone) {
       $("tracking").textContent = "Phone connected";
-      hand.resume();
+      if (screenMode) surface.start();
+      else hand.resume();
     } else {
-      hand.suspend();
+      if (screenMode) surface.stop();
+      else hand.suspend();
       $("tracking").textContent = "Mouse · phone paired";
     }
     return true;

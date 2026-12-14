@@ -15,6 +15,8 @@ python tests/projects.py
 python tests/seated.py
 python tests/pair.py
 python tests/browser_camera.py
+python tests/screen_touch.py
+python tests/screen_camera.py
 ```
 
 For the 3D pairing exercise, set the environment variable `SEATED=1` before running `python tests/pair.py`. Two Chrome sessions exchange synthetic landmarks over a real WebRTC connection using a local signalling fixture. To exercise a deployed page with mouse input, set `BENCH_URL` to its HTTPS URL before running `python tests/seated.py`.
@@ -32,3 +34,12 @@ The tests cover the following behaviors.
 ![A simulated hand holding position above the board](../evidence/projects-hand.png)
 
 The screenshot is from a synthetic hand test.
+
+## Screen touch
+
+Both tests pair two Chrome sessions over WebRTC. The simulated phone camera includes a downscaled screenshot of the actual laptop markers. Set `BENCH_URL` to test the live studio.
+
+- `screen_touch.py` replays landmarks and checks hovering, lost markers, drag and release, the 9.09 mA result, pinch assist and exit.
+- `screen_camera.py` runs the real MediaPipe model on a moving, scaled hand photo and checks that the wire reaches A5.
+
+For physical testing, try hovering without touching, moving A6 to A5, and interrupting a drag by hiding the camera. Repeat from different angles and check for false grabs and missed releases. Synthetic images cannot measure contact accuracy on a real laptop.
