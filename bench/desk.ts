@@ -38,6 +38,7 @@ export function mount() {
    <button id="changeOhms">330 Ω</button><button id="flipPart">Flip LED</button>
    <button id="guide">Wiring guide</button>
   </aside>
+  <span id="repairCue" hidden></span>
   <p id="inspectionHint" role="status"></p>
   <div id="bar"><span id="phaseLabel">EDIT</span><div id="feedback"></div><b id="tracking"></b></div>
   <div id="sheet" hidden><section id="paper"></section></div>`;

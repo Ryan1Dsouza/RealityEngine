@@ -346,17 +346,18 @@ export function projects(
       if (onInput()) return;
       if (hands) {
         stopHands();
-        tell("Touch or drag to edit.");
+        if (!isLab()) tell("Touch or drag to edit.");
       } else {
         if (isLab()) cancel();
         hands = true;
-        $("handMode").textContent = "Use touch";
+        $("handMode").textContent = matchMedia("(pointer: fine)").matches
+          ? "Use mouse"
+          : "Use touch";
         switchHands(true);
-        tell(
-          isLab()
-            ? "Pinch and open to pick. Move with fingers open, then pinch again to place."
-            : "Pinch to grab. Hold over a socket until the ring turns green, then release.",
-        );
+        if (!isLab())
+          tell(
+            "Pinch to grab. Hold over a socket until the ring turns green, then release.",
+          );
       }
       return;
     }
@@ -879,11 +880,7 @@ export function projects(
   });
   return {
     active,
-    openTouchRepair() {
-      openBench(true);
-      action("inspectLab");
-      action("runProject");
-    },
+    openRepair: () => openBench(true),
     begin,
     aim,
     end,

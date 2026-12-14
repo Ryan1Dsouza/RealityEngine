@@ -60,13 +60,15 @@ export function seated(
     view.draw(state, null, [], inspection);
   }
   function open(repair = false) {
+    inspection = null;
+    held = null;
     if (repair) {
       savedBuild ??= { state, old };
       state = {
         angle: 0,
         reverse: false,
         c: {
-          power: true,
+          power: false,
           ohms: 330,
           resistor: ["C2", "C4"],
           led: ["E4", "E5"],
@@ -77,13 +79,11 @@ export function seated(
         },
       };
       old = [];
-      inspection = { orbit: 0.58, lift: 126 };
     } else {
       if (savedBuild) {
         ({ state, old } = savedBuild);
         savedBuild = null;
       }
-      inspection = null;
     }
     render();
   }
@@ -92,22 +92,28 @@ export function seated(
     if (old.length > 50) old.shift();
   };
   const occupied = () => pins(state.c);
+  function repairGround() {
+    const ground = state.c.wires.find(([from]) => from === "-")?.[1];
+    return savedBuild &&
+      state.c.led?.[1] === "E5" &&
+      ground &&
+      strip(ground) !== strip("E5")
+      ? ground
+      : undefined;
+  }
   function guide(): [string, string[], string] {
     const { c } = state,
       result = solve(c);
-    const ground = c.wires.find((w) => w[0] === "-")?.[1];
-    if (
-      savedBuild &&
-      c.led?.[1] === "E5" &&
-      ground &&
-      strip(ground) !== strip("E5")
-    ) {
+    const ground = repairGround();
+    if (ground) {
       if (c.power)
         return ["REPAIR", [], "Switch power off to move the blue wire to A5."];
       return [
-        "REPAIR",
+        "PICK UP",
         ["A5"],
-        "Move the blue wire from A6 to A5. Lift your finger or open your pinch to drop it.",
+        "Pick up the blue wire at " +
+          ground +
+          ". Pinch and open your fingers, or tap once.",
       ];
     }
     if (savedBuild && !c.power && solve({ ...c, power: true }).status === "lit")
@@ -155,7 +161,17 @@ export function seated(
       "Switch on the power. To lift the wired board, grab the centre groove.",
     ];
   }
+  const cue = $("repairCue");
+  function showCue(socket: string, label: string) {
+    const [x, y] = view.socket(socket);
+    cue.style.left = x + "px";
+    cue.style.top = y + "px";
+    cue.classList.toggle("destination", socket === "A5");
+    cue.textContent = label;
+    cue.hidden = false;
+  }
   function render(message?: string) {
+    cue.hidden = true;
     cancelAnimationFrame(frame);
     recent = undefined;
     lock.reset();
@@ -191,7 +207,7 @@ export function seated(
       const ground = c.wires.find((w) => w[0] === "-")?.[1];
       const cathode = c.led?.[1];
       const diagnosis =
-        result.status === "open" &&
+        (!c.power || result.status === "open") &&
         ground &&
         cathode &&
         strip(ground) !== strip(cathode)
@@ -211,6 +227,8 @@ export function seated(
       );
     } else tell(message ?? instruction);
     view.draw(state, null, inspection ? [] : hints, inspection);
+    const socket = repairGround();
+    if (!inspection && !c.power && socket) showCue(socket, "Blue wire");
   }
   function cancel() {
     if (held) {
@@ -225,6 +243,7 @@ export function seated(
       render();
       return;
     }
+    if (k === "resetLab" && savedBuild) return open(true);
     if (k === "resetLab") inspection = null;
     const { c } = state;
     if (k === "runProject") c.power = !c.power;
@@ -322,12 +341,12 @@ export function seated(
       };
     const centre = view.centre();
     if (Math.abs(p[0] - centre[0]) < 21 && Math.abs(p[1] - centre[1]) < 125)
-      return { kind: "board", anchor: [centre[0], p[1]], label: "Lift board" };
+      return { kind: "board", anchor: [centre[0], p[1]], label: "Board grip" };
   }
   function hover(p: P, hand: boolean) {
     if (state.c.power || p[1] < 75 || p[1] > 450) return;
     const hit = candidate(p, hand);
-    if (!hit) return;
+    if (!hit || (hit.kind === "board" && repairGround())) return;
     const [x, y] = hit.anchor;
     ctx.save();
     ctx.strokeStyle = "#85f8ca";
@@ -391,6 +410,16 @@ export function seated(
     held = { kind, p, turn: 0, height: 28, valid: false, from };
     data.labHeld = kind;
     data.labMode = "drag";
+    cue.hidden = true;
+    if (
+      repairGround() &&
+      kind === "wire" &&
+      from === "-" &&
+      !occupied().includes("A5")
+    ) {
+      $("phaseLabel").textContent = "PLACE";
+      showCue("A5", "A5");
+    }
   }
   function aim(
     p: P,
@@ -483,6 +512,25 @@ export function seated(
           )
       : null;
     redrawDetail?.();
+    const source = isWire && a.from === "-" && repairGround();
+    if (
+      source &&
+      (h === "A5" ? a.valid : !h || h === source) &&
+      !taken.includes("A5") &&
+      p[0] < 707
+    ) {
+      $("phaseLabel").textContent = "PLACE";
+      tell(
+        h === "A5"
+          ? selected
+            ? "Pinch or tap again to connect the wire to A5."
+            : "Release to connect the wire to A5."
+          : selected
+            ? "Move to A5 with your fingers open. Pinch again to place the wire."
+            : "Move the blue wire to A5, then release.",
+      );
+      return;
+    }
     const confirm = selected ? "Pinch or tap again" : "Release";
     if (selected && !h) {
       const name = isWire

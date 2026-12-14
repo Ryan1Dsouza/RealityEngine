@@ -995,6 +995,43 @@ h3 {
   background: #91dfc3;
   color: #10292a;
 }
+#studio:not(.seated) #repairCue {
+  display: none;
+}
+#repairCue {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(calc(-100% - 61px), 39px);
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #0b3035;
+  color: #afffe4;
+  border: 1.5px solid #7ce6c4;
+  box-shadow: 0 2px 6px #091c2444;
+}
+#repairCue::before {
+  content: "";
+  position: absolute;
+  height: 3px;
+  width: 71px;
+  border-radius: 4px;
+  background: #0b3035;
+  box-shadow: 0 0 0 1px #7ce6c4;
+  right: -54px;
+  top: -34px;
+  transform: rotate(-41deg);
+  transform-origin: right center;
+}
+#repairCue.destination {
+  transform: translate(calc(-100% - 61px), calc(-100% - 39px));
+}
+#repairCue.destination::before {
+  top: auto;
+  bottom: -34px;
+  transform: rotate(41deg);
+}
 #inspectionHint {
   display: none;
   position: absolute;

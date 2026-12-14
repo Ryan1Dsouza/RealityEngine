@@ -20,7 +20,7 @@ python tests/screen_touch.py
 python tests/screen_camera.py
 ```
 
-For the 3D pairing exercise, set the environment variable `SEATED=1` before running `python tests/pair.py`. Two Chrome sessions exchange synthetic landmarks over a real WebRTC connection using a local signalling fixture. To exercise a deployed page with mouse input, set `BENCH_URL` to its HTTPS URL before running `python tests/seated.py`.
+Set `INSPECTION=1` for `python tests/pair.py` to check that phone calibration leads straight to wiring, followed by a repair and optional 3D inspection. For the 3D pairing exercise, set the environment variable `SEATED=1` before running `python tests/pair.py`. Two Chrome sessions exchange synthetic landmarks over a real WebRTC connection using a local signalling fixture. To exercise a deployed page with mouse input, set `BENCH_URL` to its HTTPS URL before running `python tests/seated.py`.
 
 The tests cover the following behaviors.
 

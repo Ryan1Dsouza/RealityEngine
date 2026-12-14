@@ -180,7 +180,7 @@ export function pairPhone(
     "Use a camera to pinch and move the blue wire. Or choose Screen touch to drag it directly on your laptop display.";
   $("availability").textContent = "";
   $("screenStart").onclick = () => {
-    studio.openTouchRepair();
+    studio.openRepair();
     show(false, true);
   };
   $("screenTab").onclick = () => show(false, true);

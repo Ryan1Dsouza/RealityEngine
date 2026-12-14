@@ -101,20 +101,27 @@ with sync_playwright() as pw:
     click("openBench")
     click("backHome")
     click("inspectMouse")
-    assert read()["labResult"] == "open"
+    assert read()["labResult"] == "off"
+    assert page.locator("#inspectionHint").is_hidden()
+    assert page.locator("#repairCue").is_visible()
+    click("inspectLab")
     assert page.locator("#inspectionHint").is_visible()
+    assert "A6" in page.locator("#inspectionHint").inner_text()
     page.mouse.move(173, 305)
     left = float(read()["labOrbit"])
     page.mouse.move(788, 193)
     assert left < -0.6 and float(read()["labOrbit"]) > 0.6
     click("inspectLab")
-    click("runProject")
     drag((226, 294), (294, 272), "wire")
     click("runProject")
     assert read()["labResult"] == "lit" and read()["labCurrent"] == "9.09"
     click("inspectLab")
     assert "share a copper strip" in page.locator("#inspectionHint").inner_text()
-    print("PASS repair challenge, orbit, rewiring and verification in 3D")
+    click("inspectLab")
+    click("resetLab")
+    assert read()["labResult"] == "off" and read()["labWires"] == "+,A2|-,A6"
+    assert page.locator("#repairCue").is_visible()
+    print("PASS ready-to-wire repair, optional inspection, LED output and restart")
     assert not errors, errors
     browser.close()
     print(

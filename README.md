@@ -17,13 +17,15 @@ This experimental mode works inside the web studio. The phone sends hand landmar
 
 If your hand blocks the wire, check the label on the other side of the screen. For easier placement, choose **Use pinch**. Point at a wire with your index finger, close your thumb towards it and open again. Move to the socket and pinch again to place. You can also drag while pinching. **Use touch** restores your previous calibration. **Exit** disconnects the phone.
 
-## Look inside the breadboard
+## Fix the LED with your camera
 
 On the laptop, choose **Computer camera** for the webcam or **Use phone camera** to pair a phone. For the webcam, show an open palm, try a pinch and set the top left and bottom right of your reach. A gold ring means the pinch registered.
 
-Move an open hand sideways to look around and up to raise the cover. The exposed copper strips show why the blue GND wire on A6 misses the LED's return lead on E5.
+1. The circuit opens ready to edit with power off. Point at the blue wire at A6. Pinch and open your fingers to pick it up.
+2. Move to A5 with your fingers open. Pinch again to place the wire.
+3. Choose **Power on**. The LED should light up and the meter should read 9.09 mA.
 
-Choose **Back to wiring**, switch the power off, and move the GND wire to A5. Power the circuit and check the meter. **Inspect in 3D** reopens the same circuit with its connections visible. The mouse and touchscreen can also move the view.
+Choose **Inspect in 3D** to see the copper strips underneath the board. Move your hand sideways to look around and up to lift the cover. A5 shares a strip with the LED lead at E5. A6 is on a different strip. Choose **Back to wiring** to edit again.
 
 ## Wire a light on the 3D bench
 

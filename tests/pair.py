@@ -280,26 +280,19 @@ def assemble(project, cam):
 
 def inspect_circuit(project, cam):
     cam.calibrate(project.page)
-    project.state(lab_result="open", lab_wires="+,A2|-,A6")
-    expect(project.page.locator("#inspectionHint")).to_contain_text("A6")
-    cam.pose((210, 340), move=540)
-    left = float(project.stage.get_attribute("data-lab-orbit"))
-    low = int(project.stage.get_attribute("data-lab-lift"))
-    cam.pose((720, 130), move=700)
-    right = float(project.stage.get_attribute("data-lab-orbit"))
-    high = int(project.stage.get_attribute("data-lab-lift"))
-    assert left < -0.6 and right > 0.6 and high - low > 30
-    project.state(lab_wires="+,A2|-,A6", lab_result="open")
-    cam.drag(project.point("inspectLab"), project.point("inspectLab"))
+    project.state(lab_result="off", lab_wires="+,A2|-,A6", lab_orbit="", lab_lift="")
+    expect(project.page.locator("#inspectionHint")).to_be_hidden()
     expect(project.page.locator("#inspectLab")).to_have_text("Inspect in 3D")
-    cam.drag(project.point("runProject"), project.point("runProject"))
-    project.state(lab_result="off")
+    expect(project.page.locator("#repairCue")).to_be_visible()
+    expect(project.page.locator("#feedback")).to_contain_text("A6")
+    project.page.screenshot(path="evidence/camera-wiring.png")
     wire = (226, 294)
     socket = (294, 272)
     cam.pose(wire, move=600)
     cam.pose(wire, True)
     cam.pose(wire)
     project.state(lab_mode="selected", lab_held="wire")
+    expect(project.page.locator("#repairCue")).to_have_text("A5")
     cam.pose(socket, move=420)
     project.state(lab_target="A5")
     cam.pose(socket, True)
@@ -307,6 +300,22 @@ def inspect_circuit(project, cam):
     project.state(lab_wires="+,A2|-,A5")
     cam.drag(project.point("runProject"), project.point("runProject"))
     project.state(lab_result="lit", lab_current="9.09")
+    expect(project.page.locator("#repairCue")).to_be_hidden()
+    cam.drag(project.point("inspectLab"), project.point("inspectLab"))
+    expect(project.page.locator("#inspectionHint")).to_contain_text(
+        "share a copper strip"
+    )
+    expect(project.page.locator("#feedback")).to_contain_text("look around")
+    cam.pose((210, 340), move=540)
+    left = float(project.stage.get_attribute("data-lab-orbit"))
+    low = int(project.stage.get_attribute("data-lab-lift"))
+    cam.pose((720, 130), move=700)
+    right = float(project.stage.get_attribute("data-lab-orbit"))
+    high = int(project.stage.get_attribute("data-lab-lift"))
+    assert left < -0.6 and right > 0.6 and high - low > 30
+    cam.drag(project.point("inspectLab"), project.point("inspectLab"))
+    expect(project.page.locator("#inspectionHint")).to_be_hidden()
+    project.state(lab_wires="+,A2|-,A5", lab_result="lit")
     print(
         "PASS home camera entry, hand-controlled orbit and lift, and gesture-only repair"
     )
@@ -419,10 +428,11 @@ if __name__ == "__main__":
                     "--disable-renderer-backgrounding",
                 ],
             ) as browser:
+                live = os.getenv("BENCH_URL")
                 exercise(
                     browser,
-                    f"http://127.0.0.1:{server.server_port}/",
-                    server,
+                    live or f"http://127.0.0.1:{server.server_port}/",
+                    None if live else server,
                     seated=os.getenv("SEATED") == "1",
                     inspection=os.getenv("INSPECTION") == "1",
                 )
