@@ -15,8 +15,9 @@ export function mount() {
    <button id="backHome">‹ Projects</button>
    <input id="projectName" maxlength="32" aria-label="Project name" autocomplete="off">
    <button id="saveProject">Save</button><span class="space"></span>
-   ${__LAB_WEB__ ? '<button id="pairPhone">Pair phone</button>' : ""}
+   ${__LAB_WEB__ ? '<button id="pairPhone">Phone camera</button>' : ""}
    <button id="handMode">Use hands</button>
+   <button id="inspectLab" aria-pressed="false">Inspect in 3D</button>
    <button id="resetLab">Reset</button><button id="flipLab">Flip LED</button>
    <button id="undoProject">Undo</button><button id="rotateBoard">↻ Rotate</button>
    <button id="runProject">▶ Run</button>
@@ -37,6 +38,7 @@ export function mount() {
    <button id="changeOhms">330 Ω</button><button id="flipPart">Flip LED</button>
    <button id="guide">Wiring guide</button>
   </aside>
+  <p id="inspectionHint" role="status"></p>
   <div id="bar"><span id="phaseLabel">EDIT</span><div id="feedback"></div><b id="tracking"></b></div>
   <div id="sheet" hidden><section id="paper"></section></div>`;
   return s;

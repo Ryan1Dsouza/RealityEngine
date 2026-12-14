@@ -99,6 +99,22 @@ with sync_playwright() as pw:
     assert page.locator("#kit3d").is_visible()
     click("backHome")
     click("openBench")
+    click("backHome")
+    click("inspectMouse")
+    assert read()["labResult"] == "open"
+    assert page.locator("#inspectionHint").is_visible()
+    page.mouse.move(173, 305)
+    left = float(read()["labOrbit"])
+    page.mouse.move(788, 193)
+    assert left < -0.6 and float(read()["labOrbit"]) > 0.6
+    click("inspectLab")
+    click("runProject")
+    drag((166, 253), (294, 272), "wire")
+    click("runProject")
+    assert read()["labResult"] == "lit" and read()["labCurrent"] == "9.09"
+    click("inspectLab")
+    assert "share a copper strip" in page.locator("#inspectionHint").inner_text()
+    print("PASS repair challenge, orbit, rewiring and verification in 3D")
     assert not errors, errors
     browser.close()
     print(

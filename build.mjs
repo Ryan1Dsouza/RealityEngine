@@ -13,7 +13,7 @@ await build({
   target: "chrome110",
   legalComments: "eof",
 });
-for (const f of ["index.html", "lab.css"])
+for (const f of ["index.html", "lab.css", "inspection.webp"])
   await copyFile("bench/" + f, out + "/" + f);
 await copyFile("node_modules/three/LICENSE", out + "/three-LICENSE.txt");
 if (web) {

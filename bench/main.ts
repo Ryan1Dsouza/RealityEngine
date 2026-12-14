@@ -6,16 +6,7 @@ import {
   type Circuit,
   type Pair,
 } from "./engine.ts";
-import {
-  $,
-  loc,
-  createScene,
-  dist,
-  drawHero,
-  holes,
-  midpoint,
-  type P,
-} from "./scene.ts";
+import { $, loc, createScene, dist, holes, midpoint, type P } from "./scene.ts";
 import { startInput } from "./input.ts";
 import { installBrowserBridge } from "./browser.ts";
 import { projects } from "./projects.ts";
@@ -49,7 +40,6 @@ function bootStudio() {
   }
   resize();
   addEventListener("resize", resize);
-  drawHero();
   const msg = (s: string, h: string) => {
     $("status").textContent = s;
     $("help").textContent = h;
@@ -679,8 +669,8 @@ function bootStudio() {
       cancel();
     },
   });
-  $("touch").onclick = () => enter(false);
   $("hands").onclick = input.start;
+  $("touch").onclick = () => enter(false);
   $("exitCal").onclick = () =>
     pairing?.calibrating()
       ? pairing.close()

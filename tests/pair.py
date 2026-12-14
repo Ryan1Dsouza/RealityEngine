@@ -21,7 +21,14 @@ from bench import ROOT, LocalFiles
 class Signal(LocalFiles):
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path not in {"/", "/index.html", "/lab.css", "/lab.js", "/favicon.ico"}:
+        if path not in {
+            "/",
+            "/index.html",
+            "/lab.css",
+            "/lab.js",
+            "/inspection.webp",
+            "/favicon.ico",
+        }:
             return self.send_error(404)
         super().do_GET()
 
@@ -271,7 +278,32 @@ def assemble(project, cam):
     print("PASS paired 3D assembly, wrist flip, wiring, tracking loss and current")
 
 
-def exercise(browser, base, server=None, seated=False):
+def inspect_circuit(project, cam):
+    cam.calibrate(project.page)
+    project.state(lab_result="open", lab_wires="+,A2|-,A6")
+    expect(project.page.locator("#inspectionHint")).to_contain_text("A6")
+    cam.pose((210, 340), move=540)
+    left = float(project.stage.get_attribute("data-lab-orbit"))
+    low = int(project.stage.get_attribute("data-lab-lift"))
+    cam.pose((720, 130), move=700)
+    right = float(project.stage.get_attribute("data-lab-orbit"))
+    high = int(project.stage.get_attribute("data-lab-lift"))
+    assert left < -0.6 and right > 0.6 and high - low > 30
+    project.state(lab_wires="+,A2|-,A6", lab_result="open")
+    cam.drag(project.point("inspectLab"), project.point("inspectLab"))
+    expect(project.page.locator("#inspectLab")).to_have_text("Inspect in 3D")
+    cam.drag(project.point("runProject"), project.point("runProject"))
+    project.state(lab_result="off")
+    cam.drag((166, 253), (294, 272))
+    project.state(lab_wires="+,A2|-,A5")
+    cam.drag(project.point("runProject"), project.point("runProject"))
+    project.state(lab_result="lit", lab_current="9.09")
+    print(
+        "PASS home camera entry, hand-controlled orbit and lift, and gesture-only repair"
+    )
+
+
+def exercise(browser, base, server=None, seated=False, inspection=False):
     laptop = browser.new_page(viewport={"width": 960, "height": 540})
     phone = browser.new_page(
         viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True
@@ -307,8 +339,11 @@ def exercise(browser, base, server=None, seated=False):
     cam = Camera(phone)
     try:
         laptop.goto(base)
-        project.press("openBench" if seated else "newProject")
-        project.press("pairPhone")
+        if inspection:
+            project.press("phoneStart")
+        else:
+            project.press("openBench" if seated else "newProject")
+            project.press("pairPhone")
         link = laptop.locator("#controllerUrl")
         expect(link).to_have_attribute(
             "href", re.compile("#controller=."), timeout=16000
@@ -320,7 +355,10 @@ def exercise(browser, base, server=None, seated=False):
         phone.wait_for_function("window.samples>4")
         project.state(remote="yes")
         assert all(page.evaluate("!document.hidden") for page in (laptop, phone))
-        (assemble if seated else track)(project, cam)
+        if inspection:
+            inspect_circuit(project, cam)
+        else:
+            (assemble if seated else track)(project, cam)
         sent, _, tracks = channel(phone)
         _, received, _ = channel(laptop)
         assert sent > 100 and received > 100 and tracks == 0, (sent, received, tracks)
@@ -335,7 +373,7 @@ def exercise(browser, base, server=None, seated=False):
             "document.querySelector('#studio').dataset.remote==='yes'&& !document.querySelector('#cal').hidden"
         )
         cam.calibrate(laptop)
-        if seated:
+        if seated or inspection:
             project.state(lab_result="lit", lab_current="9.09", remote="yes")
         else:
             project.state(board="yes", part_count=2, wire_count=2, remote="yes")
@@ -374,6 +412,7 @@ if __name__ == "__main__":
                     f"http://127.0.0.1:{server.server_port}/",
                     server,
                     seated=os.getenv("SEATED") == "1",
+                    inspection=os.getenv("INSPECTION") == "1",
                 )
         finally:
             server.shutdown()

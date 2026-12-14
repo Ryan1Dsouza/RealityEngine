@@ -2,7 +2,9 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { $, holes, type P } from "./scene.ts";
 import { local } from "./kit.ts";
-import { solve, type Circuit, type Pair } from "./engine.ts";
+import { solve, strip, type Circuit, type Pair } from "./engine.ts";
+
+export type Inspection = { orbit: number; lift: number };
 
 export type Part = "led" | "resistor";
 export type BenchState = { c: Circuit; angle: number; reverse: boolean };
@@ -50,6 +52,7 @@ export function labScene() {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(28, 960 / 540, 30, 2200);
+  scene.background = new T.Color(0x12262d);
   camera.up.set(0, 0, 1);
   camera.position.set(0, -690, 835);
   camera.lookAt(0, 0, 0);
@@ -237,11 +240,42 @@ export function labScene() {
   const board = new T.Group();
   scene.add(board);
   box(board, 0, 0, 7, 427, 350, 14, 0xb0bcb9, 8);
-  box(board, -112, 0, 14, 202, 348, 14, ivory, 5);
-  box(board, 112, 0, 14, 202, 348, 14, ivory, 5);
-  box(board, 0, 0, 13, 14, 338, 3, 0x809493);
+  const cover = new T.Group(),
+    contacts = new T.Group();
+  board.add(cover, contacts);
+  const conductors = new Map<string, T.Group>();
+  for (const [first, last] of [
+    ["A", "E"],
+    ["F", "J"],
+  ]) {
+    for (let row = 1; row <= 8; row++) {
+      const a = atHole(first + row),
+        b = atHole(last + row);
+      const rowGroup = new T.Group();
+      contacts.add(rowGroup);
+      box(
+        rowGroup,
+        (a.x + b.x) / 2,
+        a.y,
+        12,
+        b.x - a.x + 16,
+        13,
+        5,
+        copper,
+        1.7,
+      );
+      conductors.set(strip(first + row), rowGroup);
+      for (let x = a.x; x < b.x + 1; x += (b.x - a.x) / 4)
+        box(rowGroup, x, a.y, 17, 9, 10, 7, copper, 1);
+      const edge = first === "A" ? a.x - 24 : b.x + 24;
+      label(contacts, String(row), edge, a.y, 15, 16, "#192a30");
+    }
+  }
+  box(cover, -112, 0, 14, 202, 348, 14, ivory, 5);
+  box(cover, 112, 0, 14, 202, 348, 14, ivory, 5);
+  box(cover, 0, 0, 13, 14, 338, 3, 0x809493);
   for (const x of [-1, 1]) {
-    box(board, 204 * x, 0, 21, 2, 295, 1, x < 0 ? 0xc34334 : 0x4c86ad);
+    box(cover, 204 * x, 0, 21, 2, 295, 1, x < 0 ? 0xc34334 : 0x4c86ad);
   }
   for (const rim of [true, false]) {
     const g = rim
@@ -257,15 +291,15 @@ export function labScene() {
           .setPosition(v.x, v.y, rim ? 21.5 : 22),
       );
     });
-    board.add(batch);
+    cover.add(batch);
   }
   for (const k of "ABCDEFGHIJ") {
     for (const y of [-155, 155])
-      label(board, k, atHole(k + "1").x, y, 22, 15, "#344753");
+      label(cover, k, atHole(k + "1").x, y, 22, 15, "#344753");
   }
   for (let row = 1; row < 9; row++)
     for (const x of [-195, 195])
-      label(board, String(row), x, atHole("A" + row).y, 22, 13, "#344753");
+      label(cover, String(row), x, atHole("A" + row).y, 22, 13, "#344753");
   const resistor = new T.Group(),
     led = new T.Group();
   scene.add(resistor, led);
@@ -358,7 +392,7 @@ export function labScene() {
     return ray.ray.intersectPlane(new T.Plane(new V(0, 0, 1), -z), new V())!;
   }
   const end = (h: string) =>
-    terminals[h]?.clone() ?? board.localToWorld(atHole(h));
+    terminals[h]?.clone() ?? cover.localToWorld(atHole(h));
   const grip = (k: Part) =>
     project(part[k].localToWorld(new V(0, 0, k === "led" ? 42 : 18)));
   function wire(group: T.Group, a: T.Vector3, b: T.Vector3, color: number) {
@@ -387,10 +421,51 @@ export function labScene() {
     for (const tip of group.children.slice(1)) tip.position.z += 7;
   }
   const polar = (a: number) => (-a * Math.PI) / 180;
-  function draw(state: BenchState, drag: Carry | null, highlight: string[]) {
+  function draw(
+    state: BenchState,
+    drag: Carry | null,
+    highlight: string[],
+    inspection: Inspection | null = null,
+  ) {
     const { c, angle } = state,
       holdingBoard = drag?.kind === "board";
     const result = solve(c);
+    if (inspection) {
+      const angle = inspection.orbit * 0.46;
+      camera.position.set(975 * Math.sin(angle), -975 * Math.cos(angle), 510);
+      camera.lookAt(0, 27, 61);
+    } else {
+      camera.position.set(0, -690, 835);
+      camera.lookAt(0, 0, 0);
+    }
+    camera.updateMatrixWorld();
+    contacts.visible = !!inspection;
+    const lift = inspection?.lift ?? 0;
+    cover.position.set(0, lift * 0.83, lift);
+    if (inspection) {
+      const ground = c.wires
+        .find((w) => w.includes("-"))
+        ?.find((h) => h !== "-");
+      const positive = c.wires
+        .find((w) => w.includes("+"))
+        ?.find((h) => h !== "+");
+      const returnStrip = c.led?.[1] && strip(c.led[1]);
+      const groundStrip = ground && strip(ground);
+      for (const [row, group] of conductors) {
+        const material = mat(
+          row === groundStrip
+            ? 0x3e9bff
+            : row === returnStrip && row !== groundStrip
+              ? 0xf8b146
+              : positive && row === strip(positive)
+                ? 0xe95a4b
+                : copper,
+        );
+        // Highlight the five corresponding spring contacts as well as the rail.
+        for (const contact of group.children)
+          (contact as T.Mesh).material = material;
+      }
+    }
     board.position.copy(
       holdingBoard ? unproject(drag.p, drag.height) : new V(),
     );

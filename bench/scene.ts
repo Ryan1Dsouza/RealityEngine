@@ -18,19 +18,6 @@ export function loc(h: string, offset: P): P {
 }
 export const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const $ = (s: string) => document.getElementById(s)!;
-export function drawHero() {
-  let dots = "";
-  for (let i = 0; i < 10; i++)
-    for (let j = 0; j < 7; j++)
-      dots +=
-        '<circle cx="' +
-        (53 + i * 22 + (i >= 5 ? 18 : 0)) +
-        '" cy="' +
-        (70 + 23 * j) +
-        '" r="4" fill="#46616a"/>';
-  $("hero").innerHTML =
-    `<g transform="rotate(-8 165 145)"><rect x="30" y="52" width="266" height="188" rx="14" fill="#648486"/><rect x="30" y="43" width="266" height="188" rx="14" fill="#e2e9e5"/><rect x="154" y="50" width="18" height="174" rx="4" fill="#afc1be"/>${dots}<g fill="none" stroke-width="6" stroke-linecap="round"><path d="M53 70C0 16 196 1 207 70" stroke="#ff875a"/><path d="M53 185Q-5 273 88 265T225 208" stroke="#54cfbd"/><path d="M97 93V185M229 93V162" stroke="#96aaa9"/></g><rect x="86" y="108" width="22" height="57" rx="6" fill="#edbd75"/><path d="M86 116h22m-22 10h22" stroke="#d96228" stroke-width="6"/><path d="M86 138h22" stroke="#734427" stroke-width="6"/><path d="M86 154h22" stroke="#b6934d" stroke-width="5"/><circle cx="229" cy="125" r="27" fill="#ff6557" opacity=".24"/><circle cx="229" cy="125" r="17" fill="#c2362b"/><circle cx="229" cy="122" r="15" fill="#ff5844"/><circle cx="224" cy="117" r="5" fill="#ffddbd"/></g>`;
-}
 export function createScene() {
   const renderer = new T.WebGLRenderer({
     canvas: $("scene"),

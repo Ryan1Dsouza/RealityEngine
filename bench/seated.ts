@@ -1,8 +1,13 @@
 import { socketDetail } from "./target.ts";
 import { SocketLock } from "./precision.ts";
 import { $, dist, holes, type P } from "./scene.ts";
-import { blank, pins, solve, validHole, type Pair } from "./engine.ts";
-import { labScene, type BenchState, type Carry } from "./lab-scene.ts";
+import { blank, pins, solve, validHole, strip, type Pair } from "./engine.ts";
+import {
+  labScene,
+  type BenchState,
+  type Carry,
+  type Inspection,
+} from "./lab-scene.ts";
 
 const fresh = (): BenchState => ({ c: blank(), angle: 0, reverse: false });
 const faults: Record<string, string> = {
@@ -34,6 +39,53 @@ export function seated(
   let suggested = "";
   let redrawDetail: (() => void) | null = null;
   let old: BenchState[] = [];
+  let savedBuild: { state: BenchState; old: BenchState[] } | null = null;
+  let inspection: Inspection | null = null;
+  let clientPoint: P | null = null;
+  const root = $("studio");
+  function inspectPoint(p: P) {
+    if (
+      !inspection ||
+      p[1] < 75 ||
+      p[1] > 453 ||
+      (clientPoint && dist(clientPoint, p) < 5)
+    )
+      return;
+    clientPoint = p;
+    inspection.orbit = Math.max(-1, Math.min(1, (p[0] - 480) / 350));
+    inspection.lift = Math.max(78, Math.min(147, 147 - (p[1] - 85) * 0.2));
+    data.labOrbit = inspection.orbit.toFixed(2);
+    data.labLift = inspection.lift.toFixed(0);
+    view.draw(state, null, [], inspection);
+  }
+  function open(repair = false) {
+    if (repair) {
+      savedBuild ??= { state, old };
+      state = {
+        angle: 0,
+        reverse: false,
+        c: {
+          power: true,
+          ohms: 330,
+          resistor: ["C2", "C4"],
+          led: ["E4", "E5"],
+          wires: [
+            ["+", "A2"],
+            ["-", "A6"],
+          ],
+        },
+      };
+      old = [];
+      inspection = { orbit: 0.58, lift: 126 };
+    } else {
+      if (savedBuild) {
+        ({ state, old } = savedBuild);
+        savedBuild = null;
+      }
+      inspection = null;
+    }
+    render();
+  }
   const remember = () => {
     old.push(structuredClone(state));
     if (old.length > 50) old.shift();
@@ -107,8 +159,38 @@ export function seated(
     $("phaseLabel").textContent = phase;
     $("runProject").textContent = c.power ? "Power off" : "Power on";
     $("runProject").classList.toggle("stop", c.power);
-    tell(message ?? instruction);
-    view.draw(state, null, hints);
+    root.classList.toggle("inspecting", !!inspection);
+    if (!inspection) data.labOrbit = data.labLift = "";
+    $("inspectLab").textContent = inspection
+      ? "Back to wiring"
+      : "Inspect in 3D";
+    $("inspectLab").setAttribute("aria-pressed", String(!!inspection));
+    clientPoint = null;
+    if (inspection) {
+      $("phaseLabel").textContent = "INSPECT";
+      const ground = c.wires.find((w) => w[0] === "-")?.[1];
+      const cathode = c.led?.[1];
+      const diagnosis =
+        result.status === "open" &&
+        ground &&
+        cathode &&
+        strip(ground) !== strip(cathode)
+          ? "Follow the blue GND wire to " +
+            ground +
+            ". The LED's return lead is on the amber strip at " +
+            cathode +
+            "."
+          : result.status === "lit"
+            ? "The LED and GND share a copper strip. The meter reads " +
+              result.mA?.toFixed(2) +
+              " mA."
+            : "Each copper strip connects five sockets. The centre gap separates the two sides.";
+      $("inspectionHint").textContent = diagnosis;
+      tell(
+        "Move your open hand or pointer sideways to look around. Move up to lift the cover.",
+      );
+    } else tell(message ?? instruction);
+    view.draw(state, null, inspection ? [] : hints, inspection);
   }
   function cancel() {
     if (held) {
@@ -118,6 +200,12 @@ export function seated(
   }
   function action(k: string) {
     cancel();
+    if (k === "inspectLab") {
+      inspection = inspection ? null : { orbit: 0.58, lift: 126 };
+      render();
+      return;
+    }
+    if (k === "resetLab") inspection = null;
     const { c } = state;
     if (k === "runProject") c.power = !c.power;
     else if (k === "resetLab") {
@@ -217,6 +305,7 @@ export function seated(
     ctx.restore();
   }
   function begin(p: P, roll: number, hand: boolean) {
+    if (inspection) return;
     if (selected && held) {
       // Freeze what the user saw BEFORE fingers closed on the second pinch.
       if (!hand || dist(held.p, p) > 35) aim(p, roll, hand, true);
@@ -252,6 +341,10 @@ export function seated(
     hold: boolean,
     motion?: { height: number; second: P | null },
   ) {
+    if (inspection) {
+      if (!hand || !hold) inspectPoint(p);
+      return;
+    }
     if (!held) {
       hover(p);
       return;
@@ -449,7 +542,7 @@ export function seated(
     }
   }
   return {
-    open: () => render(),
+    open,
     begin,
     aim,
     end,

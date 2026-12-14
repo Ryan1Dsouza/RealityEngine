@@ -114,12 +114,32 @@
       </div>
       <canvas id="hand" width="960" height="540"></canvas>
       <section id="welcome">
+        <div class="copy">
+          <h1>Use your hand to look inside a circuit</h1>
+          <p>
+            Pair your phone camera to turn the 3D breadboard, lift its cover and
+            find why the LED is dark.
+          </p>
+          <img
+            id="inspectionPreview"
+            src="inspection.webp"
+            alt="The breadboard lifted to show the blue and amber connections on separate copper strips"
+          />
+          <div class="start">
+            <button id="phoneStart">Use phone camera</button>
+            <button id="inspectMouse">Try with mouse or touch</button>
+          </div>
+          <small id="availability"
+            >Open this page on a laptop and point your phone camera at your
+            hand.</small
+          >
+        </div>
         <div class="library">
           <div class="homeTitle">
             <h1>Circuit projects</h1>
             <button id="newProject">＋ New project</button>
           </div>
-          <p>Build with your camera or touch. Open a circuit to try it.</p>
+          <p>Build from scratch or open a working circuit.</p>
           <div class="samples">
             <button id="openBench">
               <svg
@@ -154,24 +174,12 @@
               >Blink an LED<small>1 LED · 500 ms</small>
             </button>
           </div>
+          <div class="lessonLinks">
+            <button id="touch">Guided wiring lesson</button>
+            <button id="hands">Lesson with this camera</button>
+          </div>
           <h3>SAVED ON THIS DEVICE</h3>
           <div id="projectList"></div>
-        </div>
-        <div class="copy">
-          <p class="eyebrow">GUIDED LAB</p>
-          <svg viewBox="0 0 330 290" id="hero"></svg>
-          <h2>Wire your first LED</h2>
-          <p>
-            Use your camera to pinch and place parts in mid-air. No electronics
-            kit needed.
-          </p>
-          <div class="start">
-            <button id="hands">Use camera</button
-            ><button id="touch">Use touch</button>
-          </div>
-          <small id="availability"
-            >For hand tracking, prop your phone up in landscape.</small
-          >
         </div>
       </section>
       <section id="cal" hidden>

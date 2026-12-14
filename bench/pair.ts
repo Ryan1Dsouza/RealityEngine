@@ -12,8 +12,8 @@ export function pairPhone(
   panel.id = "pairSheet";
   panel.hidden = true;
   panel.innerHTML = `<article><div class="pairCopy">
- <p class="pairLabel">PHONE CONTROLLER</p><h2>Scan with your phone</h2>
- <p>Keep both devices on the same Wi-Fi. Open the link on your phone and start its camera.</p>
+ <h2>Connect your phone camera</h2>
+ <p>Scan this code and tap Start camera on your phone. Point it at your hand. Keep this workbench open on the laptop.</p>
  <p id="linkStatus" role="status">Preparing QR code…</p>
  <a id="controllerUrl" target="_blank" rel="noopener noreferrer">Open controller link</a>
  <div class="pairActions"><button id="closePair">Close</button></div></div>
@@ -39,7 +39,7 @@ export function pairPhone(
     hand.stop();
     studio.useRemote(false);
     panel.hidden = true;
-    $("pairPhone").textContent = "Pair phone";
+    $("pairPhone").textContent = "Phone camera";
     $("tracking").textContent = "";
   }
   function open() {
@@ -74,7 +74,7 @@ export function pairPhone(
           panel.hidden = true;
           usingPhone = true;
           studio.useRemote(true);
-          $("pairPhone").textContent = "Unlink";
+          $("pairPhone").textContent = "Unlink camera";
           hand.start();
         } else if (!connected && linked) {
           usingPhone = false;

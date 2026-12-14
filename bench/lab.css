@@ -903,7 +903,7 @@ h3 {
   margin-top: 17px;
 }
 
-#studio:not(.seated) :is(#labScene, #resetLab, #flipLab),
+#studio:not(.seated) :is(#labScene, #resetLab, #flipLab, #inspectLab),
 #studio.seated
   :is(
     #kit3d,
@@ -928,4 +928,101 @@ h3 {
 #openBench {
   background: #154944;
   border: 1px solid #62c7ab;
+}
+
+#welcome .copy {
+  flex: 0 0 440px;
+  padding: 22px 24px;
+}
+#welcome .copy h1 {
+  width: auto;
+  margin: 0;
+  font-size: 35px;
+  max-width: 370px;
+}
+#welcome .copy p {
+  max-width: 355px;
+  line-height: 1.4;
+}
+#inspectionPreview {
+  display: block;
+  width: 100%;
+  height: 146px;
+  object-fit: cover;
+  border-radius: 9px;
+  margin-top: 12px;
+  background: #142b31;
+  border: 1px solid #405960;
+}
+#welcome .copy #phoneStart {
+  background: #98edcb;
+  color: #102b2a;
+  font-weight: 700;
+}
+#welcome .library {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+#welcome .copy .start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#welcome .copy .start button {
+  padding-inline: 11px;
+  font-size: 15px;
+}
+#welcome .samples button {
+  padding-inline: 10px;
+  min-width: 0;
+}
+#welcome .samples svg,
+#welcome .samples i {
+  max-width: 100%;
+}
+#studio.seated nav {
+  gap: 6px;
+  padding-inline: 10px;
+}
+#studio.seated nav button {
+  padding-inline: 9px;
+}
+#studio.seated :is(#inspectLab, #pairPhone) {
+  border-color: #66b8a4;
+}
+#inspectLab[aria-pressed="true"] {
+  background: #91dfc3;
+  color: #10292a;
+}
+#inspectionHint {
+  display: none;
+  position: absolute;
+  bottom: 65px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 880px;
+  margin: 0;
+  padding: 10px 15px;
+  font-size: 16px;
+  background: #10262a;
+  color: #f2f8f3;
+  border: 1px solid #658784;
+  border-radius: 9px;
+  pointer-events: none;
+  text-align: center;
+}
+#studio.inspecting #inspectionHint {
+  display: block;
+}
+#studio.inspecting :is(#resetLab, #flipLab, #undoProject, #rotateBoard) {
+  display: none;
+}
+
+#welcome .lessonLinks button {
+  background: #20383f;
+  color: #f0f8f4;
+  padding: 8px 9px;
+  font-size: 14px;
 }

@@ -6,6 +6,12 @@ Build a circuit with your hands in front of a camera. Grab a virtual breadboard,
 
 ![A three-LED traffic light running on the virtual breadboard](evidence/projects-traffic.png)
 
+## Look inside the breadboard
+
+Open **Use phone camera** on your laptop and scan the QR code. After calibration, move an open hand sideways to orbit the bench and up to raise the board's cover. The exposed copper strips show why the blue GND wire on A6 misses the LED's return lead on E5.
+
+Choose **Back to wiring**, switch the power off, and move the GND wire to A5. Power the circuit and check the meter. **Inspect in 3D** reopens the same circuit with its connections visible. The mouse and touchscreen can also move the view.
+
 ## Wire a light on the 3D bench
 
 Choose **3D bench** in the web studio. The blue rings show the next suggested sockets.

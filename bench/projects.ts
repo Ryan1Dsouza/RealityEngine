@@ -42,7 +42,7 @@ export function projects(
   const tell = (s: string) => ($("feedback").textContent = s);
   let seat: ReturnType<typeof seated> | undefined;
   const isLab = () => studio.classList.contains("seated");
-  $("openBench").onclick = () => {
+  function openBench(repair = false) {
     running = hands = dirty = false;
     studio.classList.add("seated");
     studio.hidden = false;
@@ -50,8 +50,15 @@ export function projects(
     $("tracking").textContent = "";
     $("handMode").textContent = "Use hands";
     seat ??= seated(ctx, tell);
-    seat.open();
+    seat.open(repair);
+  }
+  $("openBench").onclick = () => openBench();
+  $("phoneStart").onclick = () => {
+    openBench(true);
+    ($("pairPhone") ?? $("handMode")).click();
   };
+  if (!$("pairPhone")) $("phoneStart").textContent = "Use this camera";
+  $("inspectMouse").onclick = () => openBench(true);
   function read(): Saved[] {
     try {
       const db = JSON.parse(localStorage.getItem(key) || "[]");
