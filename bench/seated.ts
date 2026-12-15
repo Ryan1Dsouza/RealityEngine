@@ -115,8 +115,8 @@ export function seated(
         "PICK UP",
         ["A5"],
         "Pick up the blue wire at " +
-          ground +
-          ". Pinch and open your fingers, or tap once.",
+        ground +
+        ". Pinch and open your fingers, or tap once.",
       ];
     }
     if (savedBuild && !c.power && solve({ ...c, power: true }).status === "lit")
@@ -124,18 +124,18 @@ export function seated(
     if (c.power)
       return result.status === "lit"
         ? [
-            "LED ON",
-            [],
-            "Closed circuit. (5 V − 2 V) ÷ 330 Ω = 9.09 mA. Turn power off to rewire.",
-          ]
+          "LED ON",
+          [],
+          "Closed circuit. (5 V − 2 V) ÷ 330 Ω = 9.09 mA. Turn power off to rewire.",
+        ]
         : [
-            "CHECK",
-            [],
-            c.resistor?.[0] === "C2" && c.led?.[0] === "E4"
-              ? (faults[result.status] ??
-                "Check the circuit. Turn power off to edit.")
-              : coachBench(c).summary + " Turn power off to edit.",
-          ];
+          "CHECK",
+          [],
+          c.resistor?.[0] === "C2" && c.led?.[0] === "E4"
+            ? (faults[result.status] ??
+              "Check the circuit. Turn power off to edit.")
+            : coachBench(c).summary + " Turn power off to edit.",
+        ];
     if (!c.resistor)
       return [
         "1 / 5",
@@ -177,6 +177,7 @@ export function seated(
   }
   function render(message?: string) {
     cue.hidden = true;
+    hoverPin = undefined;
     cancelAnimationFrame(frame);
     recent = undefined;
     lock.reset();
@@ -213,18 +214,18 @@ export function seated(
       const cathode = c.led?.[1];
       const diagnosis =
         (!c.power || result.status === "open") &&
-        ground &&
-        cathode &&
-        strip(ground) !== strip(cathode)
+          ground &&
+          cathode &&
+          strip(ground) !== strip(cathode)
           ? "Blue wire at " +
-            ground +
-            ", LED at " +
-            cathode +
-            ". Different rows. Choose Back to wiring."
+          ground +
+          ", LED at " +
+          cathode +
+          ". Different rows. Choose Back to wiring."
           : result.status === "lit"
             ? "The LED and GND share a copper strip. The meter reads " +
-              result.mA?.toFixed(2) +
-              " mA."
+            result.mA?.toFixed(2) +
+            " mA."
             : "Each copper strip connects five sockets. The centre gap separates the two sides.";
       $("inspectionHint").textContent = diagnosis;
       tell(
@@ -296,6 +297,7 @@ export function seated(
   }
   type Pick = { kind: Carry["kind"]; from?: string; anchor: P; label: string };
   let recent: { at: number; point: P; hit: Pick } | undefined;
+  let hoverPin: { key: string; anchor: P } | undefined;
   function candidate(p: P, hand: boolean) {
     const hit = pick(p, hand);
     // A closing hand can shift the tracked point just off a thin wire.
@@ -360,10 +362,23 @@ export function seated(
       return { kind: "board", anchor: [centre[0], p[1]], label: "Board grip" };
   }
   function hover(p: P, hand: boolean) {
-    if (state.c.power || p[1] < 75 || p[1] > 450) return;
+    if (state.c.power || p[1] < 75 || p[1] > 450) {
+      hoverPin = undefined;
+      return;
+    }
     const hit = candidate(p, hand);
-    if (!hit || (hit.kind === "board" && repairGround())) return;
-    const [x, y] = hit.anchor;
+    if (!hit || (hit.kind === "board" && repairGround())) {
+      hoverPin = undefined;
+      return;
+    }
+    const key = hit.kind + ":" + (hit.from || "");
+    if (
+      !hoverPin ||
+      hoverPin.key !== key ||
+      dist(hoverPin.anchor, hit.anchor) > 28
+    )
+      hoverPin = { key, anchor: hit.anchor };
+    const [x, y] = hoverPin.anchor;
     ctx.save();
     ctx.strokeStyle = "#85f8ca";
     ctx.lineWidth = 3;
@@ -519,16 +534,16 @@ export function seated(
     lastDraw = key;
     redrawDetail = h
       ? () =>
-          socketDetail(
-            ctx,
-            view.socket(h),
-            h,
-            state.angle,
-            pair,
-            taken,
-            a.valid,
-            suggested,
-          )
+        socketDetail(
+          ctx,
+          view.socket(h),
+          h,
+          state.angle,
+          pair,
+          taken,
+          a.valid,
+          suggested,
+        )
       : null;
     redrawDetail?.();
     const source = isWire && a.from === "-" && repairGround();
@@ -561,9 +576,9 @@ export function seated(
           : "Resistor";
       tell(
         name +
-          " selected. Aim at " +
-          (suggested || "a hole") +
-          ", then pinch or tap again. Tap outside to cancel.",
+        " selected. Aim at " +
+        (suggested || "a hole") +
+        ", then pinch or tap again. Tap outside to cancel.",
       );
       return;
     }
@@ -578,10 +593,10 @@ export function seated(
     else if (a.valid)
       tell(
         (braced ? "Board steady. " : "") +
-          confirm +
-          " to connect " +
-          pair!.join(" to ") +
-          (isLed ? ". The first lead is positive." : "."),
+        confirm +
+        " to connect " +
+        pair!.join(" to ") +
+        (isLed ? ". The first lead is positive." : "."),
       );
     else if (kind === "led")
       tell("Twist your wrist to swap the LED leads. Aim for E4 and E5.");

@@ -120,7 +120,7 @@ export function pinchCue(
   held: boolean,
   ratio: number,
 ) {
-  if (!held && ratio > 0.63) return;
+  if (!held && ratio > 0.51) return;
   ctx.save();
   ctx.lineWidth = 3;
   ctx.strokeStyle = held ? "#ffd389" : "#9deed7";
@@ -133,7 +133,7 @@ export function pinchCue(
     -Math.PI / 2 +
       Math.PI *
         2 *
-        (held ? 1 : Math.min(0.95, Math.max(0.05, (0.65 - ratio) / 0.33))),
+        (held ? 1 : Math.min(0.95, Math.max(0.08, (0.54 - ratio) / 0.22))),
   );
   ctx.stroke();
   ctx.restore();
@@ -160,7 +160,8 @@ export function startInput(ui: Hooks) {
     practised = false,
     dimensions = "",
     rearLens = false,
-    stableRoll: number | null = null;
+    stableRoll: number | null = null,
+    smoothRatio: number | null = null;
   const hint = (title: string, msg: string) => {
     $("calTitle").textContent = title;
     $("calHint").textContent = msg;
@@ -229,6 +230,7 @@ export function startInput(ui: Hooks) {
   const reset = () => {
     missingAt = null;
     stableRoll = null;
+    smoothRatio = null;
     freezeAt = 0;
     if (!lost) ui.interrupt();
     lost = true;
@@ -344,6 +346,8 @@ export function startInput(ui: Hooks) {
     const palm = length(5, 17),
       handSpan = Math.max(palm, length(0, 9) * 0.88),
       ratio = pinchRatio(pts, w, h);
+    smoothRatio =
+      smoothRatio === null ? ratio : smoothRatio + 0.38 * (ratio - smoothRatio);
     const u: P = [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2];
     if (
       (side &&
@@ -513,9 +517,11 @@ export function startInput(ui: Hooks) {
       freezeAt = 0;
       if (!enabled) return;
     } else if (grip.phase === "ready") {
-      if (ratio >= camPinchOpen) {
+      if (ratio >= 0.53) {
         press = q;
         freezeAt = 0;
+      } else if (ratio >= 0.44 && freezeAt <= 0) {
+        press = q;
       } else if (freezeAt !== -1) {
         freezeAt ||= t;
         if (!press || dist(q, press) > 24 || t - freezeAt > 160) {
@@ -529,7 +535,7 @@ export function startInput(ui: Hooks) {
       release = anchor.at(q);
     const pin =
       grip.phase === "ready" &&
-      ratio < camPinchOpen &&
+      ratio < 0.44 &&
       press &&
       freezeAt > 0
         ? press
@@ -549,7 +555,7 @@ export function startInput(ui: Hooks) {
       false,
       true,
     );
-    pinchCue(ui.ctx, pin, grip.phase === "held", ratio);
+    pinchCue(ui.ctx, pin, grip.phase === "held", smoothRatio);
     set(
       grip.phase === "blocked"
         ? "Open to arm"

@@ -12,9 +12,9 @@ export function steadyPoint(
 ): P {
   if (!previous) return raw;
   const gap = distance(previous, raw);
-  if (gap < 0.6) return previous;
-  const speed = Math.min(1, Math.max(0, (gap - 12) / 16));
-  const tau = surface ? 0.075 - 0.067 * speed : 0.11 - 0.102 * speed;
+  if (gap < 2.2) return previous;
+  const speed = Math.min(1, Math.max(0, (gap - 10) / 18));
+  const tau = surface ? 0.055 - 0.047 * speed : 0.105 - 0.096 * speed;
   const alpha = Math.min(
     0.95,
     1 - Math.exp(-Math.min(0.1, Math.max(0.008, dt)) / tau),

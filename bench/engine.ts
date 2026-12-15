@@ -80,7 +80,7 @@ export function pinchRatio(pts: number[][], w: number, h: number) {
     Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
   const span = length(5, 17);
   const base = Math.max(span, Math.min(span * 1.45, length(0, 9) * 0.88));
-  const dz = (pts[4][2] - pts[8][2]) * w * 0.7;
+  const dz = (pts[4][2] - pts[8][2]) * w * 0.35;
   const tipGap = Math.hypot(
     (pts[4][0] - pts[8][0]) * w,
     (pts[4][1] - pts[8][1]) * h,
