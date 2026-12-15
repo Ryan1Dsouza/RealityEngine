@@ -1,7 +1,9 @@
 import { socketDetail } from "./target.ts";
 import { SocketLock } from "./precision.ts";
 import { $, dist, holes, type P } from "./scene.ts";
-import { blank, pins, solve, validHole, strip, type Pair } from "./engine.ts";
+import { blank, pins, solve, validHole, strip, type Pair, type Circuit } from "./engine.ts";
+import { coachBench } from "./coach.ts";
+import { haptic } from "./haptics.ts";
 import {
   labScene,
   type BenchState,
@@ -23,6 +25,7 @@ const faults: Record<string, string> = {
 export function seated(
   ctx: CanvasRenderingContext2D,
   tell: (s: string) => void,
+  onRender?: () => void,
 ) {
   const view = labScene(),
     data = $("studio").dataset;
@@ -128,8 +131,10 @@ export function seated(
         : [
             "CHECK",
             [],
-            faults[result.status] ??
-              "Check the circuit. Turn power off to edit.",
+            c.resistor?.[0] === "C2" && c.led?.[0] === "E4"
+              ? (faults[result.status] ??
+                "Check the circuit. Turn power off to edit.")
+              : coachBench(c).summary + " Turn power off to edit.",
           ];
     if (!c.resistor)
       return [
@@ -229,6 +234,7 @@ export function seated(
     view.draw(state, null, inspection ? [] : hints, inspection);
     const socket = repairGround();
     if (!inspection && !c.power && socket) showCue(socket, "Blue wire");
+    onRender?.();
   }
   function cancel() {
     if (held) {
@@ -246,13 +252,22 @@ export function seated(
     if (k === "resetLab" && savedBuild) return open(true);
     if (k === "resetLab") inspection = null;
     const { c } = state;
-    if (k === "runProject") c.power = !c.power;
-    else if (k === "resetLab") {
+    if (k === "runProject") {
+      c.power = !c.power;
+      if (c.power) haptic(solve(c).status === "lit" ? "lit" : "warn");
+      else haptic("click");
+    } else if (k === "resetLab") {
+      haptic("click");
       state = fresh();
       old = [];
-    } else if (c.power) return tell("Turn power off before moving parts.");
-    else if (k === "undoProject") state = old.pop() ?? state;
-    else if (k === "rotateBoard") {
+    } else if (c.power) {
+      haptic("warn");
+      return tell("Turn power off before moving parts.");
+    } else if (k === "undoProject") {
+      haptic("click");
+      state = old.pop() ?? state;
+    } else if (k === "rotateBoard") {
+      haptic("click");
       remember();
       state.angle = 180 - state.angle;
     } else if (k === "flipLab") {
@@ -260,6 +275,7 @@ export function seated(
         return tell(
           "Place the LED first, then use Flip LED to swap its leads.",
         );
+      haptic("click");
       remember();
       state.reverse = !state.reverse;
       c.led.reverse();
@@ -384,7 +400,7 @@ export function seated(
     cancel();
     if (state.c.power) return tell("Turn power off before moving parts.");
     const hit = candidate(p, hand);
-    if (!hit) {
+    if (!hit || (hit.kind === "board" && repairGround())) {
       render();
       return;
     }
@@ -408,6 +424,7 @@ export function seated(
     }
     startRoll = roll;
     held = { kind, p, turn: 0, height: 28, valid: false, from };
+    haptic("grab");
     data.labHeld = kind;
     data.labMode = "drag";
     cue.hidden = true;
@@ -461,9 +478,11 @@ export function seated(
     const isWire = kind === "wire",
       isLed = kind === "led";
     const near = nearest(p, hand ? 26 : 21);
+    const prevTarget = data.labTarget;
     const h = hand
       ? lock.choose(p, near, view.socket, performance.now(), braced)
       : near;
+    if (h && h !== prevTarget) haptic("snap");
     if (Math.abs(delta) > 86) flipped = true;
     else if (Math.abs(delta) < 65) flipped = false;
     const reversed = isLed && state.reverse !== flipped;
@@ -616,6 +635,7 @@ export function seated(
       return;
     }
     if (!remove && (!target || !a.valid)) {
+      haptic("warn");
       render(
         target
           ? "That socket is occupied. Try a different row."
@@ -623,6 +643,7 @@ export function seated(
       );
       return;
     }
+    haptic("snap");
     remember();
     if (kind === "wire") {
       c.wires = c.wires.filter((w) => w[0] !== a.from);
@@ -649,6 +670,18 @@ export function seated(
       frame = requestAnimationFrame(settle);
     }
   }
+  function loadCircuit(c: Circuit, message?: string) {
+    inspection = null;
+    held = null;
+    savedBuild ??= { state, old };
+    state = {
+      angle: 0,
+      reverse: !!c.led && c.led[0][1] > c.led[1][1],
+      c: structuredClone(c),
+    };
+    old = [];
+    render(message);
+  }
   return {
     open,
     begin,
@@ -657,5 +690,7 @@ export function seated(
     action,
     cancel,
     pending: () => selected,
+    circuit: () => state.c,
+    loadCircuit,
   };
 }

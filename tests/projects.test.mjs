@@ -125,3 +125,15 @@ test("A jumper across the resistor produces an overcurrent diagnostic", () => {
   assert.match(result.warning, /overcurrent|series resistor/i);
   assert.equal(result.total, 0);
 });
+test("Open cathode LED does not leak spurious forward current", () => {
+  const d = example("blink");
+  d.wires = [["5V", "E1"]];
+  const result = analyse(d, []);
+  assert.equal(result.warning, "");
+  assert.equal(result.total, 0);
+  assert.deepEqual(result.ma, [0, 0]);
+});
+test("Negative elapsed phase timestamps still resolve cleanly", () => {
+  const d = example("traffic");
+  assert.equal(phase(d.steps, -1000), 2);
+});

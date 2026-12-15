@@ -1,6 +1,7 @@
 import { steadyPoint, PinchAnchor } from "./precision.ts";
 import { $, dist, type P } from "./scene.ts";
-import { CameraGrip, pinchRatio, pinchOpen } from "./engine.ts";
+import { CameraGrip, pinchRatio, camPinchOpen } from "./engine.ts";
+declare const __LAB_WEB__: boolean;
 type Joint = [number, number, number];
 type Packet = {
   v: number;
@@ -13,6 +14,8 @@ type Packet = {
   hand: { points: Joint[]; side: string } | null;
   status?: string;
   error?: boolean;
+  inferenceMs?: number;
+  delegate?: string;
 };
 type Bridge = {
   onmessage: (event: { data: string }) => void;
@@ -138,7 +141,7 @@ export function pinchCue(
 export function startInput(ui: Hooks) {
   const bridge: Bridge | undefined = (window as any).LabNative;
   const send = (s: string) => bridge?.postMessage(s);
-  const grip = new CameraGrip();
+  const grip = new CameraGrip(340);
   const anchor = new PinchAnchor();
   let enabled = false,
     live = false,
@@ -149,12 +152,15 @@ export function startInput(ui: Hooks) {
     calEnd: P | null = null,
     press: P | null = null,
     release: P | null = null,
-    old: P | null = null;
+    old: P | null = null,
+    freezeAt = 0;
   let side = "",
     samples: { t: number; u: P }[] = [],
     lost = true,
     practised = false,
-    dimensions = "";
+    dimensions = "",
+    rearLens = false,
+    stableRoll: number | null = null;
   const hint = (title: string, msg: string) => {
     $("calTitle").textContent = title;
     $("calHint").textContent = msg;
@@ -163,9 +169,67 @@ export function startInput(ui: Hooks) {
     $("tracking").textContent = v;
     $("signal").textContent = v;
   };
+  const setTelemetry = (p?: Packet) => {
+    const el = document.getElementById("aiTelemetry");
+    if (!el) return;
+    if (!p || !enabled) {
+      el.hidden = true;
+      return;
+    }
+    const ms =
+      typeof p.inferenceMs === "number" && Number.isFinite(p.inferenceMs)
+        ? Math.max(1, Math.round(p.inferenceMs)) + " ms"
+        : "";
+    const engine = p.delegate || "On-device";
+    el.textContent = ms ? `${engine} · ${ms}` : engine;
+    el.hidden = false;
+  };
+  const flipBtn = document.getElementById("flipNativeCam") as
+    | HTMLButtonElement
+    | null;
+  const studioFlipBtn = document.getElementById("studioCamFlip") as
+    | HTMLButtonElement
+    | null;
+  const isWeb = typeof __LAB_WEB__ !== "undefined" && __LAB_WEB__;
+  const syncLensUi = () => {
+    const nativeActive = !isWeb && !!bridge;
+    if (flipBtn) {
+      flipBtn.hidden = !nativeActive;
+      flipBtn.textContent = rearLens ? "Front camera" : "Rear camera";
+      flipBtn.setAttribute("aria-pressed", String(rearLens));
+    }
+    if (studioFlipBtn) {
+      studioFlipBtn.hidden = !nativeActive || !enabled;
+      studioFlipBtn.textContent = rearLens ? "Front cam" : "Back cam";
+      studioFlipBtn.setAttribute(
+        "aria-label",
+        rearLens ? "Switch to front camera" : "Switch to back camera",
+      );
+      studioFlipBtn.setAttribute("aria-pressed", String(rearLens));
+    }
+  };
+  const flipLens = () => {
+    if (!enabled) return;
+    rearLens = !rearLens;
+    dimensions = "";
+    syncLensUi();
+    reset();
+    calibrate();
+    send(rearLens ? "CAMERA:REAR" : "CAMERA:FRONT");
+  };
+  if (flipBtn) {
+    syncLensUi();
+    flipBtn.onclick = flipLens;
+  }
+  if (studioFlipBtn) {
+    syncLensUi();
+    studioFlipBtn.onclick = flipLens;
+  }
   let missingAt: number | null = null;
   const reset = () => {
     missingAt = null;
+    stableRoll = null;
+    freezeAt = 0;
     if (!lost) ui.interrupt();
     lost = true;
     old = previous = press = release = null;
@@ -174,19 +238,32 @@ export function startInput(ui: Hooks) {
     side = "";
     samples = [];
   };
-  function start() {
+  function start(rear?: boolean) {
     if (!bridge) {
       $("availability").textContent =
         "Camera input needs the Android app. Use touch to try the same lesson here.";
       return;
     }
+    if (typeof rear === "boolean") rearLens = rear;
     enabled = true;
     last = -1;
     dimensions = "";
     reset();
+    syncLensUi();
     calibrate();
     ui.enter(true);
+    send(rearLens ? "CAMERA:REAR" : "CAMERA:FRONT");
     send("START");
+  }
+  function setLens(lens: "front" | "rear") {
+    const wantRear = lens === "rear";
+    if (!enabled) {
+      rearLens = wantRear;
+      syncLensUi();
+      return;
+    }
+    if (wantRear === rearLens) return;
+    flipLens();
   }
   function calibrate() {
     grip.learnAgain();
@@ -198,7 +275,9 @@ export function startInput(ui: Hooks) {
     set("Show one hand");
     hint(
       "Show one open hand",
-      "Hold your hand near the middle, palm facing the camera.",
+      rearLens
+        ? "Hold your hand below the rear camera, palm open."
+        : "Hold your hand near the middle, palm facing the camera.",
     );
     send("PREVIEW:ON");
   }
@@ -207,6 +286,8 @@ export function startInput(ui: Hooks) {
     send("PREVIEW:OFF");
     send("STOP");
     reset();
+    syncLensUi();
+    setTelemetry();
     $("cal").hidden = true;
   }
   function frame(p: Packet) {
@@ -225,6 +306,7 @@ export function startInput(ui: Hooks) {
       dt = (t - last) / 1000;
     last = t;
     received = performance.now();
+    setTelemetry(p);
     const { width: w, height: h } = p;
     const key = w + "x" + h + ":" + p.mirrored;
     if (dimensions && dimensions !== key) {
@@ -233,11 +315,12 @@ export function startInput(ui: Hooks) {
     }
     dimensions = key;
     const precise = live && $("studio").classList.contains("seated");
-    if (precise && !lost && !p.hand && dt <= 0.22) {
+    if (precise && !lost && !p.hand && dt <= 0.34) {
       missingAt ??= t;
-      if (t - missingAt < 160) return;
+      if (t - missingAt < 210) return;
     }
-    if (p.lostSinceLast || dt > (precise ? 0.23 : 0.15)) reset();
+    if ((p.lostSinceLast && missingAt === null) || dt > (precise ? 0.34 : 0.15))
+      reset();
     if (
       !p.hand ||
       !Array.isArray(p.hand.points) ||
@@ -259,21 +342,22 @@ export function startInput(ui: Hooks) {
     const length = (i: number, j: number) =>
       Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
     const palm = length(5, 17),
+      handSpan = Math.max(palm, length(0, 9) * 0.88),
       ratio = pinchRatio(pts, w, h);
     const u: P = [(pts[4][0] + pts[8][0]) / 2, (pts[4][1] + pts[8][1]) / 2];
     if (
       (side &&
         side !== p.hand.side &&
-        !(precise && old && dist(u, old) < 0.09)) ||
+        !(precise && old && dist(u, old) < 0.15)) ||
       !pts.every(([x, y], i) => {
         const margin = i === 4 || i === 8 ? 0.025 : 0.3;
         return (
           x >= -margin && x <= 1 + margin && y >= -margin && y <= 1 + margin
         );
       }) ||
-      palm < 0.058 * Math.min(w, h) ||
+      handSpan < 0.058 * Math.min(w, h) ||
       u.some((v) => v < 0 || v > 1) ||
-      (old && dist(u, old) > 0.32)
+      (old && dist(u, old) > (precise ? 0.42 : 0.32))
     ) {
       reset();
       set("Tracking paused");
@@ -286,9 +370,9 @@ export function startInput(ui: Hooks) {
     }
     if (missingAt !== null) {
       const unsafe =
-        t - missingAt > 175 ||
-        (grip.phase === "held" && ratio >= pinchOpen) ||
-        (old && dist(u, old) > 0.09);
+        t - missingAt > 210 ||
+        (grip.phase === "held" && ratio >= camPinchOpen) ||
+        (old && dist(u, old) > 0.15);
       missingAt = null;
       if (unsafe) {
         reset();
@@ -299,11 +383,16 @@ export function startInput(ui: Hooks) {
     side = p.hand.side;
     lost = false;
     old = u;
-    ui.roll(
+    const rawRoll =
       (Math.atan2((pts[17][1] - pts[5][1]) * h, (pts[17][0] - pts[5][0]) * w) *
         180) /
-        Math.PI,
-    );
+      Math.PI;
+    stableRoll ??= rawRoll;
+    const turn = ((rawRoll - stableRoll + 540) % 360) - 180;
+    stableRoll =
+      ((stableRoll + turn * (Math.abs(turn) > 18 ? 0.78 : 0.24) + 540) % 360) -
+      180;
+    ui.roll(stableRoll);
     const event = grip.sample(t, ratio, !live);
     if (event === "cancel") {
       reset();
@@ -318,9 +407,9 @@ export function startInput(ui: Hooks) {
             ? "Open"
             : "Open to arm",
       );
-      skeleton(ui.ctx, pts, u, [u[0] * 960, u[1] * 540], w, h, palm);
+      skeleton(ui.ctx, pts, u, [u[0] * 960, u[1] * 540], w, h, handSpan);
       if (grip.phase === "ready") {
-        if (ratio >= pinchOpen) {
+        if (ratio >= camPinchOpen) {
           samples.push({ t, u });
           samples = samples.filter((s) => s.t >= t - 300);
         }
@@ -415,21 +504,39 @@ export function startInput(ui: Hooks) {
       release = anchor.at(q);
       ui.begin(release);
       press = null;
+      freezeAt = 0;
     } else if (event === "release") {
       ui.end(release || q, true);
       release = null;
       anchor.reset();
       press = q;
+      freezeAt = 0;
       if (!enabled) return;
-    } else if (grip.phase === "ready" && ratio >= pinchOpen) press = q;
-    else if (grip.phase === "held" && ratio < pinchOpen) release = anchor.at(q);
+    } else if (grip.phase === "ready") {
+      if (ratio >= camPinchOpen) {
+        press = q;
+        freezeAt = 0;
+      } else if (freezeAt !== -1) {
+        freezeAt ||= t;
+        if (!press || dist(q, press) > 24 || t - freezeAt > 160) {
+          press = q;
+          freezeAt = -1;
+        }
+      } else {
+        press = q;
+      }
+    } else if (grip.phase === "held" && ratio < camPinchOpen)
+      release = anchor.at(q);
     const pin =
-      grip.phase === "ready" && ratio < pinchOpen && press
+      grip.phase === "ready" &&
+      ratio < camPinchOpen &&
+      press &&
+      freezeAt > 0
         ? press
         : grip.phase === "held" && release
           ? release
           : q;
-    ui.aim(pin, true, grip.phase === "held" && ratio < pinchOpen);
+    ui.aim(pin, true, grip.phase === "held" && ratio < camPinchOpen);
     skeleton(
       ui.ctx,
       pts,
@@ -437,7 +544,7 @@ export function startInput(ui: Hooks) {
       pin,
       w,
       h,
-      palm,
+      handSpan,
       grip.phase === "held" ? 0.18 : 0.32,
       false,
       true,
@@ -471,7 +578,7 @@ export function startInput(ui: Hooks) {
       enabled &&
       !lost &&
       performance.now() - received >
-        ($("studio").classList.contains("seated") ? 240 : 150)
+        ($("studio").classList.contains("seated") ? 340 : 150)
     ) {
       reset();
       set("Tracking paused");
@@ -480,5 +587,5 @@ export function startInput(ui: Hooks) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && enabled) reset();
   });
-  return { start, leave };
+  return { start, leave, setLens };
 }

@@ -100,6 +100,19 @@ test("practice adapts to loose pinches without accepting a single noisy frame", 
   assert.equal(grip.sample(560, 0.44), null);
   assert.equal(grip.phase, "held");
 });
+test("tight practice pinch does not lock out normal pinch threshold", () => {
+  const grip = new CameraGrip();
+  for (const t of [0, 60, 120]) grip.sample(t, 0.8, true);
+  assert.equal(grip.sample(160, 0.14, true), null);
+  assert.equal(grip.sample(200, 0.14, true), "grab");
+  grip.sample(250, 0.75, true);
+  assert.equal(grip.sample(290, 0.75, true), "release");
+  assert.equal(grip.sample(340, 0.41), null);
+  assert.equal(grip.sample(420, 0.41), null);
+  assert.equal(grip.phase, "ready");
+  assert.equal(grip.sample(460, 0.35), null);
+  assert.equal(grip.sample(500, 0.35), "grab");
+});
 test("pinch stays on the selected socket as the thumb closes", () => {
   const anchor = new PinchAnchor();
   anchor.grab([305, 303], [293, 272]);

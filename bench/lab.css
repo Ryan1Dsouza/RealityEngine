@@ -406,6 +406,11 @@ em {
   bottom: 15px;
   left: 15px;
 }
+#flipNativeCam {
+  position: absolute;
+  bottom: 15px;
+  right: 15px;
+}
 #fault {
   position: absolute;
   bottom: 10px;
@@ -638,6 +643,159 @@ h3 {
 #feedback {
   flex: 1;
   font-size: 16px;
+}
+#aiTelemetry {
+  font: 600 12px monospace;
+  color: #8ee8ca;
+  background: #17343b;
+  border: 1px solid #355d65;
+  border-radius: 999px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+#studioCamFlip {
+  padding: 8px 11px;
+  font-size: 13px;
+  background: #173842;
+  border-color: #5ca2b8;
+  color: #cde8f8;
+  white-space: nowrap;
+}
+#studioCamFlip[aria-pressed="true"] {
+  background: #cde2f6;
+  color: #0e2c2a;
+}
+#coachBtn {
+  padding: 8px 12px;
+  font-size: 14px;
+  background: #1a3f42;
+  border-color: #5cb8a2;
+  color: #a8f7dc;
+  white-space: nowrap;
+}
+#coachBtn[aria-expanded="true"] {
+  background: #98edcb;
+  color: #0e2c2a;
+}
+#coachPanel {
+  position: absolute;
+  right: 8px;
+  top: 68px;
+  bottom: 70px;
+  width: 274px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  z-index: 12;
+  background: #0d2129f7;
+  border: 1px solid #4d787d;
+  border-radius: 14px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 12px 32px #040d11aa;
+}
+.coachTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.coachTop strong {
+  display: block;
+  font-size: 16px;
+  color: #9df0d2;
+}
+.coachTop small {
+  font-size: 12px;
+  color: #94b6ba;
+}
+.coachLangs {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.coachLangs button {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+  min-height: 28px;
+}
+.coachLangs button[aria-pressed="true"] {
+  background: #98edcb;
+  color: #0e2c2a;
+}
+#coachClose {
+  padding: 4px 8px;
+  background: #193138;
+}
+.coachSummary {
+  font-weight: 650;
+  font-size: 15px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #173038;
+  border-left: 4px solid #ffb97b;
+}
+.coachSummary[data-fault="ok"] {
+  border-left-color: #79efc2;
+}
+.coachTiers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.coachTiers button {
+  padding: 6px 6px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.coachTiers button[aria-pressed="true"] {
+  background: #25554d;
+  border-color: #82e6c5;
+  color: #c2ffea;
+}
+.coachHint,
+.coachFix {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  color: #deecee;
+}
+.coachFix {
+  color: #a9f9dd;
+  font-weight: 600;
+}
+.coachTrace {
+  font-size: 13px;
+  color: #cfe0e2;
+}
+.coachTrace strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #96e8cc;
+}
+.coachTrace ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-family: monospace;
+  font-size: 12.5px;
+}
+.coachFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid #26424a;
+}
+#coachChallenge {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 14px;
+  background: #1b4a43;
+  border-color: #6bcbb0;
+  color: #b7ffea;
 }
 #tracking {
   font-size: 14px;
@@ -1112,6 +1270,10 @@ h3 {
 }
 #welcome .copy #computerStart {
   background: #cde2f6;
+}
+#welcome .copy #backCameraStart {
+  background: #a8f0d8;
+  color: #0e2c2a;
 }
 
 #welcome .copy #screenStart {

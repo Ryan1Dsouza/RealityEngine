@@ -13,6 +13,7 @@ import { projects } from "./projects.ts";
 import { pairPhone } from "./pair.ts";
 import { link } from "./link.ts";
 import { phone } from "./phone.ts";
+import { haptic } from "./haptics.ts";
 declare const __LAB_WEB__: boolean;
 
 const controllerKey = __LAB_WEB__
@@ -196,8 +197,8 @@ function bootStudio() {
         "LED off · Open circuit",
         hint && c.led
           ? "Cathode " +
-              c.led[1] +
-              " needs a return on its strip. Power off and move the wire."
+          c.led[1] +
+          " needs a return on its strip. Power off and move the wire."
           : "Which holes share a strip? Reveal them or switch off to change a wire.",
       );
     else if (status === "reversed")
@@ -268,7 +269,9 @@ function bootStudio() {
     }
     if (id === "power") {
       c.power = !c.power;
-      if (c.power && solve(c).status !== "lit") faults++;
+      const status = solve(c).status;
+      if (c.power && status !== "lit") faults++;
+      haptic(c.power ? (status === "lit" ? "lit" : "warn") : "click");
       stage.dataset.failedChecks = String(faults);
       render();
       return;
@@ -385,6 +388,7 @@ function bootStudio() {
       );
       drag = null;
     }
+    if (drag) haptic("grab");
   }
   function cancel() {
     drag = null;
@@ -519,6 +523,7 @@ function bootStudio() {
       goal = candidate;
       since = performance.now();
       locked = false;
+      if (goal && drag) haptic("snap");
     }
     if (holding && goal && performance.now() - since >= 65) locked = true;
     const ring = (p: P, r = 12, color = "#18ad8b") => {
@@ -641,8 +646,8 @@ function bootStudio() {
     }
   }
   installBrowserBridge();
-  const studio = projects(ctx, (on: boolean) => {
-    if (on) input.start();
+  const studio = projects(ctx, (on: boolean, lens?: "front" | "rear") => {
+    if (on) input.start(lens ? lens === "rear" : undefined);
     else input.leave();
   });
   const pairing = __LAB_WEB__ ? pairPhone(studio, ctx) : undefined;
@@ -677,7 +682,7 @@ function bootStudio() {
       cancel();
     },
   });
-  $("hands").onclick = input.start;
+  $("hands").onclick = () => input.start();
   $("touch").onclick = () => enter(false);
   $("exitCal").onclick = () =>
     pairing?.calibrating()

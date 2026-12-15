@@ -189,6 +189,17 @@ export function screenTouch(
       point[0] < -24 || point[0] > 984 || point[1] < -24 || point[1] > 564;
     point[0] = Math.max(0, Math.min(960, point[0]));
     point[1] = Math.max(0, Math.min(540, point[1]));
+    if (
+      outside &&
+      contact.phase === "ready" &&
+      !contact.waiting &&
+      !contact.held
+    ) {
+      ctx.clearRect(0, 0, 960, 540);
+      previous = hover = null;
+      message("Move your finger back over the circuit");
+      return;
+    }
     const event = contact.sample(sample, p.tMs);
     if (
       outside &&
@@ -248,6 +259,14 @@ export function screenTouch(
           ? "Open your thumb and index finger"
           : "Lift your finger away from the display",
       );
+      ctx.clearRect(0, 0, 960, 540);
+      ctx.save();
+      ctx.strokeStyle = "#83ffdc66";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(...point, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
       return;
     }
     if (outside && event === "hover") {

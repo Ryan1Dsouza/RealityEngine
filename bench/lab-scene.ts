@@ -51,10 +51,10 @@ const atHole = (h: string) => {
 export function labScene() {
   const canvas = $("labScene") as HTMLCanvasElement;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(1.35, devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.15, devicePixelRatio || 1));
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(28, 960 / 540, 30, 2200);
   scene.background = new T.Color(0x12262d);
@@ -73,7 +73,7 @@ export function labScene() {
     near: 30,
     far: 1800,
   });
-  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.mapSize.set(512, 512);
   light.shadow.normalBias = 0.7;
   light.shadow.bias = -0.0002;
   const fill = new T.DirectionalLight(0xc9eaff, 1.1);
@@ -451,7 +451,7 @@ export function labScene() {
       tipB,
     );
     arcs.set(group, arc);
-    const geometry = new T.TubeGeometry(arc, 20, 3.9, 8, false);
+    const geometry = new T.TubeGeometry(arc, 14, 3.9, 6, false);
     if (!group.children.length) {
       mesh(group, geometry, mat(color), 0, 0, 0);
       for (let i = 0; i < 2; i++) cylinder(group, 0, 0, 0, 6, 15, backing);

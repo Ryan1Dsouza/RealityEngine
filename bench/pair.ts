@@ -48,23 +48,31 @@ export function pairPhone(
     linked = false,
     usingPhone = false;
   let latest: PhonePacket | undefined;
+  let dropped: PhonePacket | undefined;
   let frameId = 0;
   function clearFrames() {
     cancelAnimationFrame(frameId);
-    latest = undefined;
+    latest = dropped = undefined;
     frameId = 0;
   }
   function queueFrame(packet: PhonePacket) {
-    // Preserve resets even if a newer landmark frame supersedes the reset.
+    // Preserve resets and any intervening loss packet if a newer frame lands before rAF.
     if (latest?.reset) packet.reset = true;
+    if (latest && !latest.hands.length && packet.hands.length)
+      dropped = latest;
+    else if (!packet.hands.length) dropped = undefined;
     latest = packet;
     if (frameId) return;
     frameId = requestAnimationFrame(() => {
       frameId = 0;
-      const sample = latest;
-      latest = undefined;
-      if (sample && linked && usingPhone && studio.active())
-        (screenMode ? surface : hand).packet(sample);
+      const gap = dropped,
+        sample = latest;
+      dropped = latest = undefined;
+      if (sample && linked && usingPhone && studio.active()) {
+        const target = screenMode ? surface : hand;
+        if (gap && !sample.reset) target.packet(gap);
+        target.packet(sample);
+      }
     });
   }
   function close() {

@@ -1,6 +1,6 @@
 import { handAxes } from "./mount.ts";
 import { steadyPoint, PinchAnchor } from "./precision.ts";
-import { CameraGrip, pinchRatio, pinchOpen } from "./engine.ts";
+import { CameraGrip, pinchRatio, camPinchOpen } from "./engine.ts";
 import { skeleton, pinchCue } from "./input.ts";
 import { $, dist, type P } from "./scene.ts";
 import type { PhonePacket } from "./phone.ts";
@@ -116,10 +116,11 @@ export function remoteHands(ui: Hooks) {
     originSpan = 0,
     paused = true;
   let missingAt: number | null = null;
+  let freezeAt: number | null = null;
   let stableRoll: number | null = null;
   let stableHeight = 42;
   function resetGrip() {
-    missingAt = stableRoll = null;
+    missingAt = freezeAt = stableRoll = null;
     anchor.reset();
     stableHeight = 42;
     ui.cancel();
@@ -205,13 +206,19 @@ export function remoteHands(ui: Hooks) {
     let hand = primary ? hands.find((h) => h.side === primary) : hands[0];
     // During a wrist turn MediaPipe can relabel the same hand for a frame.
     if (
-      !hand &&
-      smoothed &&
-      hands.length === 1 &&
       quad.length === 4 &&
-      dist(mapPoint(hands[0].u, quad), smoothed) < 55
-    )
-      hand = hands[0];
+      smoothed &&
+      (!hand ||
+        (hands.length > 1 && dist(mapPoint(hand.u, quad), smoothed) > 120))
+    ) {
+      const closest = hands.reduce((best, item) =>
+        dist(mapPoint(item.u, quad), smoothed!) <
+          dist(mapPoint(best.u, quad), smoothed!)
+          ? item
+          : best,
+      );
+      if (dist(mapPoint(closest.u, quad), smoothed) < 75) hand = closest;
+    }
     if (!hand) {
       resetGrip();
       return;
@@ -219,7 +226,7 @@ export function remoteHands(ui: Hooks) {
     if (missingAt !== null) {
       const unsafe =
         now - missingAt > 175 ||
-        (grip.phase === "held" && hand.pinch >= pinchOpen) ||
+        (grip.phase === "held" && hand.pinch >= camPinchOpen) ||
         (smoothed && dist(smoothed, mapPoint(hand.u, quad)) > 90);
       missingAt = null;
       if (unsafe) {
@@ -253,14 +260,19 @@ export function remoteHands(ui: Hooks) {
         resetGrip();
         return;
       }
-      if (grip.phase === "ready" && hand.pinch >= pinchOpen) {
+      if (grip.phase === "ready" && hand.pinch >= camPinchOpen) {
         samples.push(hand.u);
         if (samples.length > 8) samples.shift();
       }
-      if (event === "grab" && samples.length >= 3) {
+      if (event === "grab") {
+        if (samples.length < 3) {
+          $("calHint").textContent =
+            "Open your fingers and pause briefly at the corner before pinching.";
+          return;
+        }
         const median = (i: number) =>
           samples.map((x) => x[i]).sort((a, b) => a - b)[
-            Math.floor(samples.length / 2)
+          Math.floor(samples.length / 2)
           ];
         quad.push([median(0), median(1)]);
         samples = [];
@@ -335,25 +347,35 @@ export function remoteHands(ui: Hooks) {
       second: peerPos,
     });
     if (event === "grab") {
+      freezeAt = null;
       ui.begin(cursor);
       held = cursor;
     } else if (event === "release") {
+      freezeAt = null;
       ui.end(held ?? point, true);
       anchor.reset();
       hover = point;
       held = null;
       if (!active) return;
-    } else if (grip.phase === "ready" && hand.pinch >= pinchOpen) hover = point;
-    else if (grip.phase === "held" && hand.pinch < pinchOpen) held = cursor;
+    } else if (grip.phase === "ready" && hand.pinch >= camPinchOpen) {
+      hover = point;
+      freezeAt = null;
+    } else if (grip.phase === "ready" && hand.pinch < camPinchOpen) {
+      freezeAt ??= now;
+      if (!hover || dist(point, hover) > 28 || now - freezeAt > 220) {
+        hover = point;
+        freezeAt = now;
+      }
+    } else if (grip.phase === "held" && hand.pinch < camPinchOpen) held = cursor;
     const aim =
-      grip.phase === "ready" && hand.pinch < pinchOpen && hover
+      grip.phase === "ready" && hand.pinch < camPinchOpen && hover
         ? hover
-        : grip.phase === "held" && hand.pinch >= pinchOpen && held
+        : grip.phase === "held" && hand.pinch >= camPinchOpen && held
           ? held
           : grip.phase === "held"
             ? cursor
             : point;
-    ui.aim(aim, true, grip.phase === "held" && hand.pinch < pinchOpen);
+    ui.aim(aim, true, grip.phase === "held" && hand.pinch < camPinchOpen);
     if (other)
       skeleton(
         ui.ctx,

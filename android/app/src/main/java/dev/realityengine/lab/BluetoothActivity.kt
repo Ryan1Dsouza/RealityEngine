@@ -35,10 +35,14 @@ class BluetoothActivity : ComponentActivity() {
 
     private fun monitor(mount: CameraMount) {
         val sensors = getSystemService(SensorManager::class.java) ?: return
+        var clockOffsetMs: Long? = null
         val events = object : SensorEventListener {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             override fun onSensorChanged(event: SensorEvent) {
-                val now = event.timestamp / 1_000_000L
+                val rawMs = event.timestamp / 1_000_000L
+                val realtime = SystemClock.elapsedRealtime()
+                val offset = clockOffsetMs ?: (realtime - rawMs).also { clockOffsetMs = it }
+                val now = rawMs + offset
                 val v = event.values
                 if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
                     mount.rate(Math.toDegrees(v[2].toDouble()), now)

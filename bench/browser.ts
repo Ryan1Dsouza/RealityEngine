@@ -156,13 +156,14 @@ function createBrowserPort() {
     function frame() {
       if (signal.aborted || !model) return;
       try {
-        const tMs = Math.round(performance.now());
+        const rawMs = Math.round(performance.now());
         if (
           video.readyState < 2 ||
           video.currentTime === mediaTime ||
-          (waiting && tMs - last < 450)
+          (waiting && rawMs - last < 450)
         )
           return;
+        const tMs = Math.max(last + 1, rawMs);
         mediaTime = video.currentTime;
         const result = model.detectForVideo(video, tMs);
         const points = result.landmarks[0]?.map(({ x, y, z }) => [x, y, z]);
@@ -185,6 +186,7 @@ function createBrowserPort() {
           mirrored: false,
           lostSinceLast,
           inferenceMs: performance.now() - tMs,
+          delegate: "WASM",
           hand,
         });
       } catch {

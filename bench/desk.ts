@@ -40,7 +40,8 @@ export function mount() {
   </aside>
   <span id="repairCue" hidden></span>
   <p id="inspectionHint" role="status"></p>
-  <div id="bar"><span id="phaseLabel">EDIT</span><div id="feedback"></div><b id="tracking"></b></div>
+  <section id="coachPanel" hidden aria-label="On-device circuit coach"></section>
+  <div id="bar"><span id="phaseLabel">EDIT</span><div id="feedback"></div><span id="aiTelemetry" hidden></span><button id="studioCamFlip" hidden>Back cam</button><button id="coachBtn" aria-expanded="false">AI Coach</button><b id="tracking"></b></div>
   <div id="sheet" hidden><section id="paper"></section></div>`;
   return s;
 }

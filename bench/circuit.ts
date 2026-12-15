@@ -52,7 +52,8 @@ export function example(kind = ""): Design {
 }
 export function phase(steps: Step[], ms: number) {
   const total = steps.reduce((sum, x) => sum + x.ms, 0);
-  let rest = ms % total;
+  if (total <= 0) return 0;
+  let rest = ((ms % total) + total) % total;
   for (const [index, step] of steps.entries()) {
     if (rest < step.ms) return index;
     rest -= step.ms;
@@ -147,9 +148,11 @@ export function analyse(d: Design, high: string[]) {
       }
     });
     if (changed) continue;
-    const ma = edges.map(({ a, b }, i) =>
-      on.has(i) ? Math.max(0, (v(a) - v(b) - 2) * 1e6) : 0,
-    );
+    const ma = edges.map(({ a, b }, i) => {
+      if (!on.has(i)) return 0;
+      const flow = Math.max(0, (v(a) - v(b) - 2) * 1e6);
+      return flow < 1e-4 ? 0 : flow;
+    });
     if (ma.some((x) => !Number.isFinite(x) || x > 20.01))
       return dark("LED overcurrent. Add a series resistor.");
     return { ma, total: ma.reduce((a, b) => a + b, 0), warning: "" };

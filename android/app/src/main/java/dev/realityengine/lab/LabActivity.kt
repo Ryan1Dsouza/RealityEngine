@@ -5,9 +5,13 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
@@ -61,6 +65,7 @@ class LabActivity : ComponentActivity() {
     private var resumed = false
     private var requested = false
     private var asking = false
+    private var useFrontCamera = true
     @Volatile private var showThumb = false
     @Volatile private var generation = 0
     private var sequence = 0L
@@ -164,6 +169,10 @@ class LabActivity : ComponentActivity() {
                     cmd == "STOP" -> { stop(); status("Stopped") }
                     cmd == "PREVIEW:ON" -> showThumb = true
                     cmd == "PREVIEW:OFF" -> hidePreview()
+                    cmd == "CAMERA:FLIP" -> selectCamera(!useFrontCamera)
+                    cmd == "CAMERA:FRONT" -> selectCamera(true)
+                    cmd == "CAMERA:REAR" -> selectCamera(false)
+                    cmd.startsWith("HAPTIC:") -> vibrate(cmd.substring(7))
                     cmd.startsWith("ACK:") -> {
                         val ack = cmd.substring(4).toLongOrNull()
                         if (ack != null && ack == awaiting) {
@@ -190,11 +199,63 @@ class LabActivity : ComponentActivity() {
         }
         val peer = client ?: return
         awaiting = ++sequence
-        val gap = lastSent < 0L || sample.t-lastSent > 150
+        val gap = lastSent < 0L || sample.t-lastSent > 260
         peer.postMessage(sample.json(sequence, loss || gap))
         main.postDelayed(stall, 450)
         lastSent = sample.t
         loss = false
+    }
+
+    private fun isEmulator(): Boolean {
+        val fp = Build.FINGERPRINT.lowercase()
+        val model = Build.MODEL.lowercase()
+        return fp.contains("generic") || fp.contains("emulator") ||
+            model.contains("sdk_gphone") || model.contains("emulator") ||
+            Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish")
+    }
+
+    private fun vibrate(kind: String) {
+        runCatching {
+            val vib = if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Vibrator::class.java)
+            } ?: return
+            if (!vib.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= 29) {
+                val effectId = when (kind) {
+                    "snap" -> VibrationEffect.EFFECT_TICK
+                    "grab" -> VibrationEffect.EFFECT_CLICK
+                    "lit" -> VibrationEffect.EFFECT_HEAVY_CLICK
+                    "warn" -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                    else -> VibrationEffect.EFFECT_TICK
+                }
+                vib.vibrate(VibrationEffect.createPredefined(effectId))
+            } else {
+                val ms = when (kind) {
+                    "lit" -> 42L
+                    "warn" -> 65L
+                    "grab" -> 22L
+                    else -> 12L
+                }
+                vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        }
+    }
+
+    private fun selectCamera(front: Boolean) {
+        if (useFrontCamera == front && (analysis != null || requested)) return
+        val wasRunning = analysis != null || requested
+        val keepPreview = showThumb
+        useFrontCamera = front
+        preview.scaleX = if (useFrontCamera) -1f else 1f
+        if (wasRunning) {
+            stop(pause = true)
+            showThumb = keepPreview
+            requested = true
+            begin()
+        }
     }
 
     private fun begin() {
@@ -210,10 +271,17 @@ class LabActivity : ComponentActivity() {
             if (session != generation || !requested || !resumed) return@addListener
             try {
                 val cameraProvider = future.get()
-                val selector = CameraSelector.DEFAULT_FRONT_CAMERA
+                val front = useFrontCamera
+                val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 if (!cameraProvider.hasCamera(selector)) {
+                    if (!front && cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) {
+                        useFrontCamera = true
+                        preview.scaleX = -1f
+                        begin()
+                        return@addListener
+                    }
                     stop()
-                    status("No front camera available. Use touch controls.", true)
+                    status("No camera available. Use touch controls.", true)
                     return@addListener
                 }
                 provider = cameraProvider
@@ -248,7 +316,7 @@ class LabActivity : ComponentActivity() {
                     main.post {
                         if (session == generation) failCamera(failure)
                     }
-                })
+                }, preferGpu = !isEmulator(), mirrored = !front)
                 pipeline = pipe
                 analysis = input
                 input.setAnalyzer(worker, pipe)

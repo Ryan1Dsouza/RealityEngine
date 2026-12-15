@@ -44,10 +44,12 @@ export function screenBounds(q: Quad): Quad {
 
 export function screenMap(q: Quad, aspect = 1) {
   const { ax, ay, bx, by, g, h, a } = transform(q);
+  const b = q[1];
   // Apparent width of the marker baseline in units of the camera width.
-  // Correct for foreshortening with an approximate focal length. Dividing
-  // finger size by this span cancels zoom and camera-to-screen distance.
-  const span = Math.hypot(ax - g * 0.5, (ay - g * 0.5) * aspect, g * 0.85);
+  // Subtracting anchor `a` cancels oblique pan drift, and scaling the depth term
+  // by baseline length keeps `span` linear under camera zoom.
+  const baseW = Math.hypot(b[0] - a[0], (b[1] - a[1]) * aspect);
+  const span = Math.hypot(ax - g * a[0], (ay - g * a[1]) * aspect, g * 0.85 * baseW);
   return (x: number, y: number) => {
     const u = ax - g * x,
       v = ay - g * y,

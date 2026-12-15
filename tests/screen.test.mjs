@@ -167,6 +167,22 @@ test("camera translation and zoom leave fingertip depth and position stable", ()
   assert.ok(Math.abs(trial.pinch - start.pinch) < 1e-6);
   assert.ok(Math.hypot(trial.p[0] - 511, trial.p[1] - 260) < 1e-6);
 });
+test("oblique keystone pan and zoom preserve screenMap span linearity", () => {
+  const cam = (x, y, dx = 0, dy = 0, z = 1) => {
+    const s = (x - 26) / 908,
+      t = (y - 88) / 364,
+      d = 1 + 0.25 * s - 0.05 * t;
+    return [
+      0.5 + dx + z * ((0.18 + 0.85 * s + 0.04 * t) / d - 0.5),
+      0.5 + dy + z * ((0.2 - 0.03 * s + 0.42 * t) / d - 0.5),
+    ];
+  };
+  const q1 = marks.map((p) => cam(...p, 0, 0, 1));
+  const q2 = marks.map((p) => cam(...p, 0.05, 0.15, 0.8));
+  const m1 = screenMap(q1, 480 / 640)(...cam(480, 270, 0, 0, 1));
+  const m2 = screenMap(q2, 480 / 640)(...cam(480, 270, 0.05, 0.15, 0.8));
+  assert.ok(Math.abs(m1.span / m2.span - 1 / 0.8) < 1e-6);
+});
 test("assisted pinch ignores one-frame closes, keeps a loose grip and freezes the release", () => {
   const c = new Contact(true);
   let t = 0;

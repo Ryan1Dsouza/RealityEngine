@@ -73,12 +73,20 @@ export function solve(c: Circuit): Result {
 // Compact Bluetooth packets only carry the knuckles and pinch tips.
 export const pinchClose = 0.42,
   pinchOpen = 0.54;
+export const camPinchClose = 0.4,
+  camPinchOpen = 0.49;
 export function pinchRatio(pts: number[][], w: number, h: number) {
   const length = (i: number, j: number) =>
     Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
   const span = length(5, 17);
   const base = Math.max(span, Math.min(span * 1.45, length(0, 9) * 0.88));
-  return base > 0 ? length(4, 8) / base : Infinity;
+  const dz = (pts[4][2] - pts[8][2]) * w * 0.7;
+  const tipGap = Math.hypot(
+    (pts[4][0] - pts[8][0]) * w,
+    (pts[4][1] - pts[8][1]) * h,
+    dz,
+  );
+  return base > 0 ? tipGap / base : Infinity;
 }
 
 export class Grip {
@@ -134,12 +142,12 @@ export class Grip {
 // opening threshold so a slightly loose grip does not drop the wire.
 export class CameraGrip extends Grip {
   private closest = Infinity;
-  constructor(gap = 235) {
-    super(gap, pinchClose, 30);
-    this.openLimit = pinchOpen;
+  constructor(gap = 280) {
+    super(gap, camPinchClose, 38);
+    this.openLimit = camPinchOpen;
   }
   learnAgain() {
-    this.pinchLimit = pinchClose;
+    this.pinchLimit = camPinchClose;
     this.closest = Infinity;
     this.reset();
   }
@@ -150,8 +158,8 @@ export class CameraGrip extends Grip {
       if (this.phase === "held") this.closest = Math.min(this.closest, ratio);
       if (event === "release" && Number.isFinite(this.closest))
         this.pinchLimit = Math.min(
-          pinchClose,
-          Math.max(0.38, this.closest + 0.105),
+          0.4,
+          Math.max(0.35, this.closest + 0.055),
         );
     }
     return event;

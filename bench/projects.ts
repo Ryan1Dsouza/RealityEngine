@@ -3,6 +3,14 @@ import { seated } from "./seated.ts";
 import { $, holes, dist, type P } from "./scene.ts";
 import { kit, where, hue, boardSpace, boardScale, type Lift } from "./kit.ts";
 import { mount } from "./desk.ts";
+import { haptic } from "./haptics.ts";
+import {
+  coachBench,
+  coachProject,
+  coachUi,
+  nextChallenge,
+  type Lang,
+} from "./coach.ts";
 import {
   analyse,
   phase,
@@ -20,12 +28,12 @@ const clean = (h: string) => h.replace("@", "");
 const copy = <T>(a: T): T => structuredClone(a);
 export function projects(
   ctx: CanvasRenderingContext2D,
-  switchHands: (on: boolean) => void,
+  switchHands: (on: boolean, lens?: "front" | "rear") => void,
 ) {
   const studio = mount(),
     name = $("projectName") as HTMLInputElement;
   let remote = false,
-    onHome = () => {},
+    onHome = () => { },
     onInput = () => false;
   let remoteMotion = { roll: 0, tilt: 0, height: 42, second: null as P | null };
   let draw: ReturnType<typeof kit>,
@@ -43,7 +51,90 @@ export function projects(
     if ($("feedback").textContent !== s) $("feedback").textContent = s;
   };
   let seat: ReturnType<typeof seated> | undefined;
+  let coachOpen = false,
+    coachTier = 1,
+    coachLang: Lang = "en";
   const isLab = () => studio.classList.contains("seated");
+  function renderCoach() {
+    const panel = $("coachPanel");
+    if (!coachOpen || !active()) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      $("coachBtn").setAttribute("aria-expanded", "false");
+      return;
+    }
+    panel.hidden = false;
+    $("coachBtn").setAttribute("aria-expanded", "true");
+    const copy = coachUi[coachLang];
+    const step = running ? phase(d.steps, performance.now() - start) : 0;
+    const high = d.steps[step]?.high || [];
+    const data = isLab() && seat
+      ? coachBench(seat.circuit(), coachLang)
+      : coachProject(d, high, coachLang, running);
+    const traceHtml = data.trace.length
+      ? `<ul>${data.trace.map((row) => `<li>${row}</li>`).join("")}</ul>`
+      : "";
+    const detail =
+      coachTier === 1
+        ? `<p class="coachHint">${data.nudge}</p>`
+        : coachTier === 2
+          ? `<div class="coachTrace"><strong>${copy.traceTitle}</strong>${traceHtml || `<p class="coachHint">${data.nudge}</p>`}</div>`
+          : `<p class="coachFix">${data.fix}</p>`;
+    panel.innerHTML = `
+      <div class="coachTop">
+        <div><strong>${copy.title}</strong><small>${copy.offlineTag}</small></div>
+        <div class="coachLangs">
+          ${(["en", "hi", "kn"] as const)
+        .map(
+          (l) =>
+            `<button type="button" data-lang="${l}" aria-pressed="${coachLang === l}">${l === "en" ? "EN" : l === "hi" ? "हिन्दी" : "ಕನ್ನಡ"}</button>`,
+        )
+        .join("")}
+          <button type="button" id="coachClose" aria-label="Close coach">✕</button>
+        </div>
+      </div>
+      <div class="coachSummary" data-fault="${data.fault}">${data.summary}</div>
+      <div class="coachTiers">
+        <button type="button" data-tier="1" aria-pressed="${coachTier === 1}">${copy.nudgeBtn}</button>
+        <button type="button" data-tier="2" aria-pressed="${coachTier === 2}">${copy.traceBtn}</button>
+        <button type="button" data-tier="3" aria-pressed="${coachTier === 3}">${copy.fixBtn}</button>
+      </div>
+      ${detail}
+      <div class="coachFoot">
+        <button type="button" id="coachChallenge">${copy.challenge}</button>
+      </div>`;
+    panel.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((btn) => {
+      btn.onclick = () => {
+        coachLang = btn.dataset.lang as Lang;
+        haptic("click");
+        renderCoach();
+      };
+    });
+    panel.querySelectorAll<HTMLButtonElement>("[data-tier]").forEach((btn) => {
+      btn.onclick = () => {
+        coachTier = Number(btn.dataset.tier);
+        haptic("click");
+        renderCoach();
+      };
+    });
+    $("coachClose").onclick = () => {
+      coachOpen = false;
+      renderCoach();
+    };
+    $("coachChallenge").onclick = () => {
+      haptic("click");
+      const ch = nextChallenge();
+      openBench(true);
+      seat!.loadCircuit(ch.c, ch.title + " — Inspect or rewire to restore 9.09 mA.");
+      coachTier = 1;
+      renderCoach();
+    };
+  }
+  $("coachBtn").onclick = () => {
+    coachOpen = !coachOpen;
+    haptic("click");
+    renderCoach();
+  };
   function openBench(repair = false) {
     running = hands = dirty = false;
     studio.classList.add("seated");
@@ -51,8 +142,9 @@ export function projects(
     $("welcome").hidden = $("sheet").hidden = true;
     $("tracking").textContent = "";
     $("handMode").textContent = "Use hands";
-    seat ??= seated(ctx, tell);
+    seat ??= seated(ctx, tell, renderCoach);
     seat.open(repair);
+    renderCoach();
   }
   $("openBench").onclick = () => openBench();
   const native = (
@@ -61,9 +153,24 @@ export function projects(
   if (!$("pairPhone") && native) {
     $("phoneStart").textContent = "Bluetooth controller";
     $("computerStart").textContent = "Front camera";
+    $("backCameraStart").hidden = false;
     $("inspectMouse").textContent = "Use touch";
-    $("availability").textContent = "Bluetooth connects to a laptop.";
+    $("availability").textContent =
+      "Choose Front or Back camera, or Bluetooth for a laptop.";
   }
+  const startHands = (lens?: "front" | "rear") => {
+    if (onInput()) return;
+    if (isLab()) cancel();
+    hands = true;
+    $("handMode").textContent = matchMedia("(pointer: fine)").matches
+      ? "Use mouse"
+      : "Use touch";
+    switchHands(true, lens);
+    if (!isLab())
+      tell(
+        "Pinch to grab. Hold over a socket until the ring turns green, then release.",
+      );
+  };
   $("phoneStart").onclick = () => {
     if (!$("pairPhone") && native) {
       native.postMessage("BLUETOOTH");
@@ -75,7 +182,11 @@ export function projects(
 
   $("computerStart").onclick = () => {
     openBench(true);
-    action("handMode");
+    startHands("front");
+  };
+  $("backCameraStart").onclick = () => {
+    openBench(true);
+    startHands("rear");
   };
   $("inspectMouse").onclick = () => openBench(true);
   function read(): Saved[] {
@@ -200,14 +311,15 @@ export function projects(
     for (const c of colors)
       $("lamp-" + c).classList.toggle("on", lit.includes(c));
     draw(d, result.ma, high);
+    renderCoach();
     if (running)
       tell(
         result.warning ||
-          (lit.length
-            ? "LEDs on · " + lit.join(", ") + "  /  " + d.steps[step].ms + " ms"
-            : high.length
-              ? "No LED current. Check the pins, return wires and LED polarity."
-              : "Low step · " + d.steps[step].ms + " ms"),
+        (lit.length
+          ? "LEDs on · " + lit.join(", ") + "  /  " + d.steps[step].ms + " ms"
+          : high.length
+            ? "No LED current. Check the pins, return wires and LED polarity."
+            : "Low step · " + d.steps[step].ms + " ms"),
       );
   }
   setInterval(() => {
@@ -244,43 +356,43 @@ export function projects(
     draft = steps;
     sheet(
       "<h2>Controller program</h2><p>Choose which pins output 5 V in each step. Others stay at 0 V. The steps repeat in order. Set each delay between 100 and 9000 ms.</p>" +
-        draft
-          .map(
-            (s, i) =>
-              '<div class="step"><strong>Step ' +
-              (i + 1) +
-              "</strong>" +
-              ["D2", "D3", "D4"]
-                .map(
-                  (p) =>
-                    '<button class="' +
-                    (s.high.includes(p) ? "selected" : "") +
-                    '" id="pin' +
-                    i +
-                    "-" +
-                    p +
-                    '">' +
-                    p +
-                    "</button>",
-                )
-                .join("") +
-              '<button id="less' +
-              i +
-              '">−</button><input type="number" aria-label="Step ' +
-              (i + 1) +
-              ' duration" id="ms' +
-              i +
-              '" value="' +
-              s.ms +
-              '"><button id="more' +
-              i +
-              '">+</button> ms</div>',
-          )
-          .join("") +
-        '<div class="row">' +
-        (draft.length < 4 ? '<button id="addStep">+ Step</button>' : "") +
-        (draft.length > 1 ? '<button id="removeStep">− Step</button>' : "") +
-        '<span class="space"></span><button id="dismiss">Cancel</button><button id="closeProgram">Apply program</button></div>',
+      draft
+        .map(
+          (s, i) =>
+            '<div class="step"><strong>Step ' +
+            (i + 1) +
+            "</strong>" +
+            ["D2", "D3", "D4"]
+              .map(
+                (p) =>
+                  '<button class="' +
+                  (s.high.includes(p) ? "selected" : "") +
+                  '" id="pin' +
+                  i +
+                  "-" +
+                  p +
+                  '">' +
+                  p +
+                  "</button>",
+              )
+              .join("") +
+            '<button id="less' +
+            i +
+            '">−</button><input type="number" aria-label="Step ' +
+            (i + 1) +
+            ' duration" id="ms' +
+            i +
+            '" value="' +
+            s.ms +
+            '"><button id="more' +
+            i +
+            '">+</button> ms</div>',
+        )
+        .join("") +
+      '<div class="row">' +
+      (draft.length < 4 ? '<button id="addStep">+ Step</button>' : "") +
+      (draft.length > 1 ? '<button id="removeStep">− Step</button>' : "") +
+      '<span class="space"></span><button id="dismiss">Cancel</button><button id="closeProgram">Apply program</button></div>',
     );
   }
   function action(k: string) {
@@ -330,6 +442,8 @@ export function projects(
     if (k === "backHome") {
       if (dirty && !save()) return;
       running = false;
+      coachOpen = false;
+      renderCoach();
       onHome();
       stopHands();
       studio.hidden = true;
@@ -348,16 +462,7 @@ export function projects(
         stopHands();
         if (!isLab()) tell("Touch or drag to edit.");
       } else {
-        if (isLab()) cancel();
-        hands = true;
-        $("handMode").textContent = matchMedia("(pointer: fine)").matches
-          ? "Use mouse"
-          : "Use touch";
-        switchHands(true);
-        if (!isLab())
-          tell(
-            "Pinch to grab. Hold over a socket until the ring turns green, then release.",
-          );
+        startHands();
       }
       return;
     }
@@ -369,8 +474,15 @@ export function projects(
       running = !running;
       start = performance.now();
       render();
-      if (!running)
+      if (running) {
+        const res = analyse(d, d.steps[phase(d.steps, 0)]?.high || []);
+        if (res.warning) haptic("warn");
+        else if (res.total > 0.01) haptic("lit");
+        else haptic("click");
+      } else {
+        haptic("click");
         tell("Stopped. Drag a wire end or part to the box to remove it.");
+      }
       return;
     }
     if (k === "guide") {
@@ -437,14 +549,14 @@ export function projects(
       : "Resistance";
     tell(
       (p.ohms ? p.ohms + " Ω" : p.kind + " LED") +
-        " · " +
-        p.leads.join(" → ") +
-        (p.ohms ? "" : " · + to −") +
-        "    /    Drag back to the parts box to remove.",
+      " · " +
+      p.leads.join(" → ") +
+      (p.ohms ? "" : " · + to −") +
+      "    /    Drag back to the parts box to remove.",
     );
   }
   for (const el of studio.querySelectorAll<HTMLButtonElement>(
-    "button:not(#parts button)",
+    "button:not(#parts button):not(#coachPanel button):not(#coachBtn)",
   ))
     el.onclick = () => {
       if (!hands || ["handMode", "backHome"].includes(el.id)) action(el.id);
@@ -631,7 +743,7 @@ export function projects(
         };
       } else if (hand && Math.abs(delta) > 42)
         b.angle = (d.angle + (delta > 0 ? 90 : 270)) % 360;
-      b.x = clamp(tip[0], 210, 735);
+      b.x = clamp(tip[0], 281, 735);
       b.y = clamp(tip[1], 150, 386);
       preview = b;
       studio.dataset.lifted = "yes";
@@ -641,8 +753,8 @@ export function projects(
       draw(b, [], [], lift);
       tell(
         "Lifted · " +
-          Math.round(b.angle) +
-          "°   /   Move to the bench and release. Twist your wrist to rotate.",
+        Math.round(b.angle) +
+        "°   /   Move to the bench and release. Twist your wrist to rotate.",
       );
       return;
     }
@@ -662,16 +774,17 @@ export function projects(
       return;
     const h = hand
       ? socketLock.choose(
-          tip,
-          socket(tip),
-          (h) => where(d, h),
-          performance.now(),
-        )
+        tip,
+        socket(tip),
+        (h) => where(d, h),
+        performance.now(),
+      )
       : socket(tip);
     if (h !== mark) {
       mark = h;
       since = performance.now();
       ready = false;
+      if (h && drag) haptic("snap");
     }
     if (!hand || (hold && performance.now() - since >= 65)) ready = true;
     const goal = h ? where(d, h) : tip;
@@ -819,10 +932,10 @@ export function projects(
         if (wire)
           tell(
             "Connected " +
-              clean(from!) +
-              " to " +
-              clean(h) +
-              ". Grab the board end to rewire.",
+            clean(from!) +
+            " to " +
+            clean(h) +
+            ". Grab the board end to rewire.",
           );
       }
       record();
@@ -848,6 +961,7 @@ export function projects(
       !$("cal").hidden
     )
       return;
+    if ((e.target as Element | null)?.closest("#coachPanel, #coachBtn")) return;
     const p = xy(e),
       k = button(p);
     if ((k && !k.startsWith("part-")) || e.target === name) return;

@@ -147,7 +147,8 @@ function watchMount(signal: AbortSignal, mount: Mount) {
   // of acceleration including gravity. Permission support is not a sign flag.
   let gravity: number[] | undefined,
     seen = -Infinity,
-    rate = 0;
+    rate = 0,
+    rateAt = -Infinity;
   window.addEventListener(
     "deviceorientation",
     (e) => {
@@ -160,7 +161,13 @@ function watchMount(signal: AbortSignal, mount: Mount) {
         9.81 * Math.cos(b) * Math.cos(g),
       ];
       seen = performance.now();
-      mount.motion(gravity[0], gravity[1], gravity[2], rate, seen);
+      mount.motion(
+        gravity[0],
+        gravity[1],
+        gravity[2],
+        seen - rateAt < 100 ? rate : 0,
+        seen,
+      );
     },
     { signal },
   );
@@ -170,6 +177,7 @@ function watchMount(signal: AbortSignal, mount: Mount) {
       const g = e.accelerationIncludingGravity,
         now = performance.now();
       rate = e.rotationRate?.alpha ?? 0;
+      rateAt = now;
       if (gravity && now - seen < 300)
         mount.motion(gravity[0], gravity[1], gravity[2], rate, now);
       else if (g && g.x != null && g.y != null && g.z != null)
@@ -403,7 +411,8 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
     const scan = capture.getContext("2d", { willReadFrequently: true })!;
     let statsStart = performance.now(),
       frames = 0,
-      processing = 0;
+      processing = 0,
+      detectTs = 0;
     let rate = "";
     function schedule() {
       if (!signal.aborted)
@@ -423,6 +432,7 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
         const w = Math.round(video.videoWidth * scale),
           h = Math.round(video.videoHeight * scale);
         const startTime = performance.now();
+        detectTs = Math.max(detectTs + 1, Math.round(startTime));
         // Sample once so moving the phone cannot skew the hand relative to the screen.
         if (screenMode) {
           if (w !== capture.width || h !== capture.height) {
@@ -435,7 +445,7 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
         try {
           result = model.detectForVideo(
             screenMode ? capture : video,
-            startTime,
+            detectTs,
           );
         } catch (error) {
           if (gpu) throw error;
@@ -487,9 +497,12 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
           autoTurn !== pose.turns ||
           overhead !== (mount.mode === "overhead")
         ) {
+          const turned = autoTurn !== pose.turns;
           autoTurn = pose.turns;
           overhead = mount.mode === "overhead";
           describe();
+          if (turned && live && !screenMode && count.textContent !== "")
+            recalibrate("Phone turned · follow the calibration targets.");
         }
         if (learning !== pose.learning) {
           learning = pose.learning;
@@ -580,11 +593,15 @@ export function phone(send: (packet: PhonePacket) => void, screenMode = false) {
     describe();
     if (!front && !screenMode) {
       watchMount(signal, mount);
-      const api = window.DeviceMotionEvent as typeof DeviceMotionEvent & {
-        requestPermission?: () => Promise<string>;
-      };
+      type PermApi = { requestPermission?: () => Promise<string> };
+      const motionApi = window.DeviceMotionEvent as typeof DeviceMotionEvent &
+        PermApi;
+      const orientApi = window.DeviceOrientationEvent as
+        | (typeof DeviceOrientationEvent & PermApi)
+        | undefined;
       // Request during the button press. Camera calibration works without it.
-      api?.requestPermission?.().catch(() => {});
+      motionApi?.requestPermission?.().catch(() => {});
+      orientApi?.requestPermission?.().catch(() => {});
     }
     startButton.textContent = "Stop camera";
     startButton.dataset.on = "true";

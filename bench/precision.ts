@@ -12,9 +12,9 @@ export function steadyPoint(
 ): P {
   if (!previous) return raw;
   const gap = distance(previous, raw);
-  if (gap < 2.6) return previous;
-  const speed = Math.min(1, Math.max(0, (gap - 9) / 22));
-  const tau = surface ? 0.048 - 0.041 * speed : 0.084 - 0.075 * speed;
+  if (gap < 0.6) return previous;
+  const speed = Math.min(1, Math.max(0, (gap - 12) / 16));
+  const tau = surface ? 0.075 - 0.067 * speed : 0.11 - 0.102 * speed;
   const alpha = Math.min(
     0.95,
     1 - Math.exp(-Math.min(0.1, Math.max(0.008, dt)) / tau),
@@ -44,24 +44,24 @@ export class SocketLock {
   ) {
     const previous = this.current;
     const gap = previous ? distance(p, at(previous)) : Infinity;
-    if (!previous || gap > 42) {
+    if (!previous || gap > 34) {
       this.current = nearest;
       this.next = "";
     } else if (
       previous === nearest ||
-      gap <= (braced ? 19 : 14) ||
-      (nearest && gap < distance(p, at(nearest)) + (braced ? 11 : 7))
+      gap <= (braced ? 17 : 12) ||
+      (nearest && gap < distance(p, at(nearest)) + (braced ? 9 : 5))
     ) {
       this.next = "";
     } else if (!nearest) {
-      if (gap > 26) this.reset();
+      if (gap > 24) this.reset();
       else this.next = "";
     } else if (this.next !== nearest) {
       this.next = nearest;
       this.since = now;
     } else if (
       now - this.since >=
-      (braced ? 76 : distance(p, at(nearest)) < 9 ? 27 : 55)
+      (braced ? 64 : distance(p, at(nearest)) < 10 ? 22 : 40)
     ) {
       this.current = nearest;
       this.next = "";

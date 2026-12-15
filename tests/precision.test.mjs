@@ -33,6 +33,13 @@ test("stationary jitter is damped without adding a long delay to a broad sweep",
     assert.ok(Math.hypot(p[0] - 400, p[1] - 200) < 9);
   }
 });
+test("steadyPoint tracks slow 2.5 px fine adjustments without deadzone sticking", () => {
+  let p = [300, 200];
+  for (let i = 1; i <= 10; i++) {
+    p = steadyPoint(p, [300 + i * 2.5, 200], 1 / 30);
+  }
+  assert.ok(p[0] > 316, `expected smooth tracking on fine move, got ${p[0]}`);
+});
 
 import { encode, decode } from "../bench/packets.ts";
 import { handDecoder } from "../bench/bluetooth.ts";
