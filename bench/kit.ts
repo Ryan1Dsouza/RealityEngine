@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { $, holes, type P } from "./scene.ts";
+import { $, holes, stagePixelRatio, type P } from "./scene.ts";
 import { pins, type Design } from "./circuit.ts";
 
 export const hue = {
@@ -64,13 +64,18 @@ export const where = (d: Design, h: string, lift: boolean | Lift = false): P =>
     ? [268, 155 + pins.indexOf(h) * 56]
     : project(d, local(h), lift);
 export function kit() {
+  const hiRes =
+    typeof navigator === "undefined" || navigator.maxTouchPoints === 0;
+  const ratio = () => stagePixelRatio(hiRes ? 2.5 : 1.7, hiRes ? 1.7 : 1.35);
   const renderer = new T.WebGLRenderer({
     canvas: $("kit3d"),
     antialias: true,
     alpha: true,
   });
-  renderer.setPixelRatio(Math.min(1.7, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(ratio());
   renderer.setSize(960, 540, false);
+  if (typeof window !== "undefined")
+    window.addEventListener("resize", () => renderer.setPixelRatio(ratio()));
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(0, 960, 540, 0, 1, 1500);
   cam.position.z = 800;

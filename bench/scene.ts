@@ -18,14 +18,25 @@ export function loc(h: string, offset: P): P {
 }
 export const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const $ = (s: string) => document.getElementById(s)!;
+export function stagePixelRatio(max = 2.5, min = 1.35) {
+  if (typeof window === "undefined") return min;
+  const stageScale = Math.min(window.innerWidth / 960, window.innerHeight / 540);
+  const physical = stageScale * (window.devicePixelRatio || 1);
+  return Math.min(max, Math.max(min, physical));
+}
 export function createScene() {
+  const hiRes =
+    typeof navigator === "undefined" || navigator.maxTouchPoints === 0;
+  const ratio = () => stagePixelRatio(hiRes ? 2.5 : 1.75, hiRes ? 1.75 : 1.35);
   const renderer = new T.WebGLRenderer({
     canvas: $("scene"),
     alpha: true,
     antialias: true,
   });
+  renderer.setPixelRatio(ratio());
   renderer.setSize(960, 540, false);
-  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+  if (typeof window !== "undefined")
+    window.addEventListener("resize", () => renderer.setPixelRatio(ratio()));
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(0, 960, 540, 0, 1, 1400);
   camera.position.z = 800;

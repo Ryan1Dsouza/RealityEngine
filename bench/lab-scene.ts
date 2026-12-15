@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { $, holes, type P } from "./scene.ts";
+import { $, holes, stagePixelRatio, type P } from "./scene.ts";
 import { local } from "./kit.ts";
 import { solve, strip, type Circuit, type Pair } from "./engine.ts";
 
@@ -34,6 +34,7 @@ function texture(
   width: number,
   height: number,
   paint: (c: CanvasRenderingContext2D) => void,
+  anisotropy = 4,
 ) {
   const el = document.createElement("canvas");
   el.width = width;
@@ -41,7 +42,7 @@ function texture(
   paint(el.getContext("2d")!);
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = anisotropy;
   return map;
 }
 const atHole = (h: string) => {
@@ -52,11 +53,13 @@ export function labScene() {
   const canvas = $("labScene") as HTMLCanvasElement;
   const hiRes =
     typeof navigator === "undefined" || navigator.maxTouchPoints === 0;
+  const ratio = () => stagePixelRatio(hiRes ? 2.5 : 1.75, hiRes ? 1.75 : 1.35);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(hiRes ? 2 : 1.35, devicePixelRatio || 1));
+  renderer.setPixelRatio(ratio());
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 4);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(28, 960 / 540, 30, 2200);
   scene.background = new T.Color(0x12262d);
@@ -158,13 +161,19 @@ export function labScene() {
     ink: string,
   ) {
     const w = Math.ceil((text.length * 0.65 + 1) * size);
-    const map = texture(Math.round(w * 4), size * 6, (c) => {
-      c.font = "bold " + size * 4 + "px monospace";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = ink;
-      c.fillText(text, w * 2, size * 3);
-    });
+    const scale = hiRes ? 8 : 6;
+    const map = texture(
+      Math.round(w * scale),
+      Math.round(size * 1.5 * scale),
+      (c) => {
+        c.font = "bold " + size * scale + "px monospace";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = ink;
+        c.fillText(text, (w * scale) / 2, (size * 1.5 * scale) / 2);
+      },
+      maxAniso,
+    );
     const panel = mesh(
       g,
       new T.PlaneGeometry(w, size * 1.5),
@@ -177,26 +186,31 @@ export function labScene() {
     return panel;
   }
   // Engraved grid, edge ruler and moulded lip of the work mat.
-  const matMap = texture(2048, 1280, (c) => {
-    c.fillStyle = "#23424c";
-    c.fillRect(0, 0, 2048, 1280);
-    for (let i = 0; i <= 2048; i += 32) {
-      c.fillStyle = i % 160 === 0 ? "#45616a" : "#304f57";
-      c.fillRect(i, 0, 1.5, 1280);
-      c.fillRect(0, i, 2048, 1.5);
-    }
-    c.fillStyle = "#86a4a8";
-    c.font = "bold 20px monospace";
-    for (let i = 0; i < 121; i++) {
-      c.fillRect(
-        64 + i * 16,
-        1085,
-        1.6,
-        i % 10 === 0 ? 24 : i % 5 === 0 ? 16 : 9,
-      );
-      if (i % 10 === 0) c.fillText(String(i / 10), 63 + i * 16, 1136);
-    }
-  });
+  const matMap = texture(
+    2048,
+    1280,
+    (c) => {
+      c.fillStyle = "#23424c";
+      c.fillRect(0, 0, 2048, 1280);
+      for (let i = 0; i <= 2048; i += 32) {
+        c.fillStyle = i % 160 === 0 ? "#45616a" : "#304f57";
+        c.fillRect(i, 0, 1.5, 1280);
+        c.fillRect(0, i, 2048, 1.5);
+      }
+      c.fillStyle = "#86a4a8";
+      c.font = "bold 20px monospace";
+      for (let i = 0; i < 121; i++) {
+        c.fillRect(
+          64 + i * 16,
+          1085,
+          1.6,
+          i % 10 === 0 ? 24 : i % 5 === 0 ? 16 : 9,
+        );
+        if (i % 10 === 0) c.fillText(String(i / 10), 63 + i * 16, 1136);
+      }
+    },
+    maxAniso,
+  );
   const floor = mesh(
     scene,
     new T.PlaneGeometry(1320, 825),
@@ -619,7 +633,15 @@ export function labScene() {
           cables.set(i === 0 ? "+" : "-", arc.getPoints(24).map(project));
       });
     }
+    drawn = true;
     renderer.render(scene, camera);
+  }
+  let drawn = false;
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => {
+      renderer.setPixelRatio(ratio());
+      if (drawn) renderer.render(scene, camera);
+    });
   }
   return {
     draw,
