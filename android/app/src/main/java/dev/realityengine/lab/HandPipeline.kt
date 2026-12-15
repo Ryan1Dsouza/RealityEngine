@@ -101,14 +101,18 @@ internal class HandPipeline(
             if (timestamp <= last) return
             val gap = last < 0L || timestamp - last > 260
             last = timestamp
-            // CameraX handles RGBA buffer stride. Crop, rotate, and cap long edge to 480px once.
+            // Keep the proxy until inference finishes. CameraX can then
+            // discard old frames instead of queuing work behind the model.
             val frame = image.toBitmap()
             val crop = image.cropRect
             val rotation = image.imageInfo.rotationDegrees
             val cw = crop.width()
             val ch = crop.height()
             val maxDim = maxOf(cw, ch)
-            val scale = if (maxDim > 480) 480f / maxDim else 1f
+            // Some cameras only supply 640x480. On a landscape phone
+            // the model can read that directly without another bitmap.
+            val limit = if (rotation == 0 && preferGpu) 640 else 480
+            val scale = if (maxDim > limit) limit.toFloat() / maxDim else 1f
             val matrix = Matrix().apply {
                 if (rotation != 0) postRotate(rotation.toFloat())
                 if (scale < 1f) postScale(scale, scale)

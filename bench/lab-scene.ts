@@ -58,6 +58,9 @@ export function labScene() {
   renderer.setPixelRatio(ratio());
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = hiRes;
+  let shadowTime = -Infinity;
+  let idleRatio = ratio();
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 4);
   const scene = new T.Scene(),
@@ -467,20 +470,24 @@ export function labScene() {
       tipB,
     );
     arcs.set(group, arc);
-    const geometry = new T.TubeGeometry(
-      arc,
-      hiRes ? 28 : 20,
-      3.9,
-      hiRes ? 10 : 8,
-      false,
-    );
     if (!group.children.length) {
+      const geometry = new T.TubeGeometry(
+        arc,
+        hiRes ? 28 : 20,
+        3.9,
+        hiRes ? 10 : 8,
+        false,
+      );
+      for (const name of ["position", "normal"]) {
+        (geometry.getAttribute(name) as T.BufferAttribute).setUsage(
+          T.DynamicDrawUsage,
+        );
+      }
       mesh(group, geometry, mat(color), 0, 0, 0);
       for (let i = 0; i < 2; i++) cylinder(group, 0, 0, 0, 6, 15, backing);
     } else {
       const tube = group.children[0] as T.Mesh;
-      tube.geometry.dispose();
-      tube.geometry = geometry;
+      bendWire(tube.geometry as T.TubeGeometry, arc);
       tube.material = mat(color);
     }
     group.children[1].position.copy(a);
@@ -633,13 +640,27 @@ export function labScene() {
           cables.set(i === 0 ? "+" : "-", arc.getPoints(24).map(project));
       });
     }
+    if (!hiRes) {
+      // Keep the full detail view when the part lands. During movement
+      // spend the GPU budget on current hand positions and wire geometry.
+      const moving = !!drag || !!inspection;
+      const resolution = moving ? Math.min(idleRatio, 1.05) : idleRatio;
+      if (renderer.getPixelRatio() !== resolution)
+        renderer.setPixelRatio(resolution);
+      const now = performance.now();
+      if (!moving || now - shadowTime >= 100) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowTime = now;
+      }
+    }
     drawn = true;
     renderer.render(scene, camera);
   }
   let drawn = false;
   if (typeof window !== "undefined") {
     window.addEventListener("resize", () => {
-      renderer.setPixelRatio(ratio());
+      idleRatio = ratio();
+      renderer.setPixelRatio(idleRatio);
       if (drawn) renderer.render(scene, camera);
     });
   }
@@ -650,4 +671,48 @@ export function labScene() {
     socket: (h: string) => projections.get(h) ?? project(end(h)),
     centre: () => project(board.localToWorld(new V(0, 0, Z))),
   };
+}
+
+// Reuse the tube index, position and normal buffers for every drag sample.
+// Transport the cross-section along the curve so it stays round as it bends.
+function bendWire(tube: T.TubeGeometry, curve: T.CubicBezierCurve3) {
+  const {
+    tubularSegments: steps,
+    radialSegments: sides,
+    radius,
+  } = tube.parameters;
+  const vertices = tube.getAttribute("position"),
+    normals = tube.getAttribute("normal");
+  const centre = new V(),
+    tangent = new V(),
+    axis = new V(1, 0, 0),
+    across = new V();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    curve.getPoint(t, centre);
+    curve.getTangent(t, tangent);
+    across.crossVectors(tangent, axis);
+    if (across.lengthSq() < 1e-8)
+      across.crossVectors(tangent, axis.set(0, 1, 0));
+    across.normalize();
+    axis.crossVectors(across, tangent);
+    for (let j = 0; j <= sides; j++) {
+      const theta = (j * 2 * Math.PI) / sides,
+        c = -Math.cos(theta),
+        s = Math.sin(theta);
+      const x = c * axis.x + s * across.x,
+        y = c * axis.y + s * across.y,
+        z = c * axis.z + s * across.z;
+      const idx = i * (sides + 1) + j;
+      normals.setXYZ(idx, x, y, z);
+      vertices.setXYZ(
+        idx,
+        centre.x + radius * x,
+        centre.y + radius * y,
+        centre.z + radius * z,
+      );
+    }
+  }
+  vertices.needsUpdate = normals.needsUpdate = true;
+  tube.computeBoundingSphere();
 }

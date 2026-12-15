@@ -286,7 +286,7 @@ class LabActivity : ComponentActivity() {
                 }
                 provider = cameraProvider
                 val res = ResolutionSelector.Builder()
-                    .setResolutionStrategy(ResolutionStrategy(Size(640,480),
+                    .setResolutionStrategy(ResolutionStrategy(Size(480,360),
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
                 val input = ImageAnalysis.Builder()
                     .setResolutionSelector(res)

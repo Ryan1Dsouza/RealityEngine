@@ -99,59 +99,58 @@ export class PinchAnchor {
 // Reject a single bad landmark without buffering a sustained movement.
 // At rest, integrate small corrections until there is evidence of a move.
 export class HandCursor {
-  private prev?: P;
-  private older?: P;
+  private history: P[] = [];
   private filtered?: P;
   private output?: P;
   private last = 0;
   reset() {
-    this.prev = this.older = this.filtered = this.output = undefined;
+    this.history.length = 0;
+    this.filtered = this.output = undefined;
     this.last = 0;
   }
   update(raw: P, t: number, surface = false): P {
     const elapsed = t - this.last;
     this.last = t;
-    if (
-      !this.prev ||
-      !this.older ||
-      !this.filtered ||
-      !this.output ||
-      elapsed > 350
-    ) {
-      return (this.prev = this.older = this.output = this.filtered = raw);
+    if (!this.filtered || !this.output || elapsed > 350) {
+      this.history = [raw, raw, raw, raw];
+      return (this.output = this.filtered = raw);
     }
-    const a = this.older,
-      b = this.prev;
-    this.older = b;
-    this.prev = raw;
+    const [oldest, start, a, b] = this.history;
+    this.history.shift();
+    this.history.push(raw);
     const median = (i: number) =>
       Math.max(Math.min(a[i], b[i]), Math.min(Math.max(a[i], b[i]), raw[i]));
     const mid: P = [median(0), median(1)];
     const gap = distance(mid, this.filtered);
-    // A true sweep crosses the noise radius for multiple frames. A lone
-    // jump does not. Limit the gain at low camera frame rates as well.
+    // Measure alignment, not just speed. A slow deliberate move also
+    // travels nearly as far as the total path over the last four steps.
     const run = distance(a, raw);
-    const forward =
-      gap > 21 &&
-      run > 20 &&
-      distance(a, b) + distance(b, raw) < run * 1.06 &&
-      distance(b, raw) < distance(a, b) * 1.8;
-    const target = forward ? raw : mid;
-    const fine =
+    const first = distance(a, b),
+      second = distance(b, raw);
+    // Use the newest sample on sustained motion. A single tracking
+    // spike or a reversal stays on the median path until confirmed.
+    const sustained =
+      distance(oldest, raw) >
+      0.9 * (distance(oldest, start) + distance(start, a) + first + second);
+    const moving =
+      (run > 40 || sustained) &&
       run > 2 &&
-      run < 18 &&
-      distance(a, b) + distance(b, raw) < run * 1.04 &&
-      distance(b, raw) > 0.5 &&
-      distance(a, b) > 0.5;
-    const tau = gap > 32 ? 7 : gap > 20 ? 31 : fine ? 27 : surface ? 68 : 98;
-    const gain =
-      1 - Math.exp(-Math.max(8, Math.min(gap > 20 ? 90 : 32, elapsed)) / tau);
+      first > 0.5 &&
+      second > 0.5 &&
+      second < first * 2.3 &&
+      first < second * 3.5 &&
+      first + second < run * (run > 22 ? 1.11 : 1.045);
+    const target = moving ? raw : mid;
+    const tau = gap > 24 ? 7 : surface ? 68 : 98;
+    const gain = moving
+      ? 0.91
+      : 1 - Math.exp(-Math.max(8, Math.min(gap > 24 ? 90 : 32, elapsed)) / tau);
     this.filtered = [
       this.filtered[0] + (target[0] - this.filtered[0]) * gain,
       this.filtered[1] + (target[1] - this.filtered[1]) * gain,
     ];
     if (
-      distance(this.output, this.filtered) > (fine ? 1.2 : surface ? 2.5 : 4.5)
+      distance(this.output, this.filtered) > (moving ? 1 : surface ? 2.5 : 4.5)
     )
       this.output = this.filtered;
     return this.output;

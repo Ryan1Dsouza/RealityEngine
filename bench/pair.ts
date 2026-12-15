@@ -15,7 +15,7 @@ export function pairPhone(
   panel.id = "pairSheet";
   panel.hidden = true;
   const apk =
-    "https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.5.1/RealityEngine-0.5.1.apk";
+    "https://github.com/Ryan1Dsouza/RealityEngine/releases/download/v0.5.2/RealityEngine-0.5.2.apk";
   panel.innerHTML = `<article><div class="pairCopy">
  <h2>Connect your phone</h2>
  <div class="methods"><button id="wifiTab" aria-pressed="true">Wi-Fi</button><button id="bleTab" aria-pressed="false">Bluetooth</button><button id="screenTab" aria-pressed="false">Screen touch</button></div>

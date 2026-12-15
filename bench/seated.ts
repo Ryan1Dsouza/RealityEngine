@@ -528,7 +528,9 @@ export function seated(
     const targets = pair ?? (h ? [h] : []);
     a.height = pair ? 23 : 35;
     // Avoid rebuilding the WebGL scene on every camera frame while snapped.
-    const key = h ? kind + h + a.turn : "";
+    // Wrist roll does not change a wire. Skip identical snapped and
+    // free-wire frames even when the camera reports a new wrist angle.
+    const key=isWire ? "wire:"+(h || p.join(",")) : h ? kind + h + a.turn : "";
     if (!key || key !== lastDraw)
       view.draw(state, a, targets.length ? targets : guide()[1]);
     lastDraw = key;

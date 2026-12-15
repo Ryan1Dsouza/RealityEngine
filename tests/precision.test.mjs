@@ -147,3 +147,43 @@ test("toolbar extends to screen edges, holds through tremor and never transfers 
   lock.reset();
   assert.equal(lock.release([780, 18], 720), "");
 });
+
+test("slow and fast sweeps follow the latest sample, including at low camera rates", () => {
+  for (const fps of [12, 15, 24, 30, 60]) {
+    for (const speed of [80, 150, 250, 350, 500, 750, 900]) {
+      const c = new HandCursor();
+      let sum = 0;
+      for (let i = -6; i <= fps; i++) {
+        const x = 40 + (speed * Math.max(i, 0)) / fps;
+        const p = c.update([x, 260], ((i + 8) * 1000) / fps);
+        if (i > 2) sum += (Math.abs(x - p[0]) * 1000) / speed;
+      }
+      assert.ok(
+        sum / (fps - 2) < 12,
+        "Excess filter lag at " + fps + " fps and " + speed + " px/s",
+      );
+    }
+  }
+});
+
+test("a curved drag follows the hand even with noisy landmarks", () => {
+  for (const fps of [15, 24, 30]) {
+    const cursor = new HandCursor();
+    let total = 0, peak = 0;
+    for (let i = 0; i <= fps * 4; i++) {
+      const t = i * (1000 / fps);
+      const angle = (2 * Math.PI * t) / 4000;
+      const x = 480 + 315 * Math.cos(angle);
+      const y = 270 + 155 * Math.sin(angle);
+      const [u, v] = cursor.update(
+        [x + 4 * Math.sin(i * 1.14), y + 4 * Math.cos(i * 1.82)],
+        t,
+      );
+      if (i < 4) continue;
+      const error = Math.hypot(u - x, v - y);
+      total += error;
+      peak = Math.max(peak, error);
+    }
+    assert.ok(total / (fps * 4 - 3) < 7 && peak < 26, "Drift at " + fps + " fps");
+  }
+});

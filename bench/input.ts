@@ -175,23 +175,51 @@ export function startInput(ui: Hooks) {
     $("calHint").textContent = msg;
   };
   const set = (v: string) => {
-    $("tracking").textContent = v;
-    $("signal").textContent = v;
+    if ($("tracking").textContent !== v) $("tracking").textContent = v;
+    if ($("signal").textContent !== v) $("signal").textContent = v;
   };
+  let windowStart = 0,
+    sampleCount = 0,
+    modelMs = 0,
+    delegate = "";
   const setTelemetry = (p?: Packet) => {
     const el = document.getElementById("aiTelemetry");
     if (!el) return;
     if (!p || !enabled) {
+      windowStart = sampleCount = modelMs = 0;
+      delegate = "";
       el.hidden = true;
       return;
     }
-    const ms =
-      typeof p.inferenceMs === "number" && Number.isFinite(p.inferenceMs)
-        ? Math.max(1, Math.round(p.inferenceMs)) + " ms"
-        : "";
+    // Count camera samples received by the UI. Avoid invalidating the
+    // toolbar layout with a different inference time on every frame.
     const engine = p.delegate || "On-device";
-    el.textContent = ms ? `${engine} · ${ms}` : engine;
-    el.hidden = false;
+    const ms = Number.isFinite(p.inferenceMs) ? Math.max(1, p.inferenceMs!) : 0;
+    if (!windowStart || delegate !== engine || received - windowStart > 2500) {
+      windowStart = received;
+      sampleCount = modelMs = 0;
+      delegate = engine;
+      el.textContent = ms
+        ? engine + " \u00b7 " + Math.round(ms) + " ms"
+        : engine;
+      el.hidden = false;
+      return;
+    }
+    sampleCount++;
+    modelMs += ms;
+    const elapsed = received - windowStart;
+    if (elapsed < 800) return;
+    const fps = Math.round((sampleCount * 1000) / elapsed);
+    const average = Math.round(modelMs / sampleCount);
+    const label =
+      engine +
+      " \u00b7 " +
+      fps +
+      " fps" +
+      (average ? " \u00b7 " + average + " ms" : "");
+    if (el.textContent !== label) el.textContent = label;
+    windowStart = received;
+    sampleCount = modelMs = 0;
   };
   const flipBtn = document.getElementById(
     "flipNativeCam",
