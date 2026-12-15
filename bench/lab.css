@@ -42,6 +42,17 @@ button:hover {
   outline: 2px solid #78ead2;
   outline-offset: 1px;
 }
+#studio nav button.over {
+  outline: 3px solid #91f4d6;
+  outline-offset: 0;
+  box-shadow: inset 0 -4px #22ad8e;
+}
+#studio nav button.gripped {
+  outline-color: #ffc370;
+  background: #ffc370;
+  color: #13282b;
+  box-shadow: inset 0 -4px #cb8235;
+}
 button:active,
 .active {
   background: #336455;

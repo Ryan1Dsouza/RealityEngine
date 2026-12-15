@@ -1,7 +1,7 @@
 import { marks, type Quad } from "./screen-map.ts";
 import { Contact, finger } from "./contact.ts";
 import { pinchOpen } from "./engine.ts";
-import { PinchAnchor, steadyPoint } from "./precision.ts";
+import { PinchAnchor, HandCursor } from "./precision.ts";
 import type { PhonePacket } from "./phone.ts";
 import type { projects } from "./projects.ts";
 import { $, type P, dist } from "./scene.ts";
@@ -38,6 +38,7 @@ export function screenTouch(
     title = setup.querySelector("h2")!,
     detail = setup.querySelector("p")!;
   const anchor = new PinchAnchor();
+  const filter = new HandCursor();
   let surface = new Contact(),
     contact = surface,
     session = false,
@@ -54,6 +55,7 @@ export function screenTouch(
   function cancel() {
     studio.cancel();
     contact.interrupt();
+    filter.reset();
     previous = press = hover = null;
     anchor.reset();
     ctx.clearRect(0, 0, 960, 540);
@@ -196,6 +198,7 @@ export function screenTouch(
       !contact.held
     ) {
       ctx.clearRect(0, 0, 960, 540);
+      filter.reset();
       previous = hover = null;
       message("Move your finger back over the circuit");
       return;
@@ -271,6 +274,7 @@ export function screenTouch(
     }
     if (outside && event === "hover") {
       ctx.clearRect(0, 0, 960, 540);
+      filter.reset();
       previous = hover = null;
       message("Move your finger back over the circuit");
       return;
@@ -288,7 +292,7 @@ export function screenTouch(
     // Remember the socket before the thumb closes and hold position on release.
     const frozen = (event === "freeze" || event === "up") && press;
     const filtered =
-      frozen && previous ? previous : steadyPoint(previous, point, dt, true);
+      frozen && previous ? previous : filter.update(point, p.tMs, true);
     previous = filtered;
     if (contact.assist) {
       if (event === "hover" && sample.pinch >= pinchOpen) hover = filtered;
@@ -314,7 +318,7 @@ export function screenTouch(
       if (!active || !studio.active()) return;
     }
     const aim = press ?? cursor;
-    studio.aim(aim, true, !!press);
+    const onButton = studio.aim(aim, true, !!press);
     const state = press ? "Touch" : "Hover";
     data.contact = state;
     $("tracking").textContent = state;
@@ -336,6 +340,7 @@ export function screenTouch(
           ? "Slide to a socket. Lift to drop."
           : "Touch, slide and lift to place.",
       );
+    if (onButton) return;
     ctx.save();
     ctx.strokeStyle = press ? "#ffba67" : "#83ffdc";
     ctx.lineWidth = 3;

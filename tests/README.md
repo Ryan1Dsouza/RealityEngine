@@ -16,11 +16,15 @@ python tests/seated.py
 python tests/pair.py
 python tests/browser_camera.py
 python tests/computer_camera.py
+python tests/coach_ui.py
+python tests/bluetooth.py
 python tests/screen_touch.py
 python tests/screen_camera.py
 ```
 
 Set `INSPECTION=1` for `python tests/pair.py` to check that phone calibration leads straight to wiring, followed by a repair and optional 3D inspection. For the 3D pairing exercise, set the environment variable `SEATED=1` before running `python tests/pair.py`. Two Chrome sessions exchange synthetic landmarks over a real WebRTC connection using a local signalling fixture. To exercise a deployed page with mouse input, set `BENCH_URL` to its HTTPS URL before running `python tests/seated.py`.
+
+The camera repair tests also check releasing beyond the Power button and cancelling a press by moving down to the board. The Android bridge replay injects jitter while approaching the button. The cursor tests cover synthetic motion at 12 to 60 frames per second.
 
 The tests cover the following behaviors.
 

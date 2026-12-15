@@ -1,5 +1,5 @@
 import { handAxes } from "./mount.ts";
-import { steadyPoint, PinchAnchor } from "./precision.ts";
+import { PinchPointer } from "./precision.ts";
 import { CameraGrip, pinchRatio, camPinchOpen } from "./engine.ts";
 import { skeleton, pinchCue } from "./input.ts";
 import { $, dist, type P } from "./scene.ts";
@@ -10,7 +10,7 @@ type Motion = { roll: number; tilt: number; height: number; second: P | null };
 type Hooks = {
   ctx: CanvasRenderingContext2D;
   begin: (p: P) => void;
-  aim: (p: P, hand: boolean, held: boolean) => void;
+  aim: (p: P, hand: boolean, held: boolean) => boolean | void;
   end: (p: P, hand: boolean) => void;
   cancel: () => void;
   motion: (pose: Motion) => void;
@@ -98,7 +98,7 @@ function handSample(hand: Hand, w: number, h: number) {
 export function remoteHands(ui: Hooks) {
   const studio = $("studio"),
     grip = new CameraGrip(),
-    anchor = new PinchAnchor(),
+    pointer = new PinchPointer(),
     assist = new CameraGrip();
   let active = false,
     quad: P[] = [],
@@ -108,25 +108,22 @@ export function remoteHands(ui: Hooks) {
     received = 0;
   let primary = "",
     secondary = "",
-    hover: P | null = null,
-    held: P | null = null,
     smoothed: P | null = null;
   let peerPos: P | null = null,
     peerRaw: P | null = null,
     originSpan = 0,
     paused = true;
   let missingAt: number | null = null;
-  let freezeAt: number | null = null;
   let stableRoll: number | null = null;
   let stableHeight = 42;
   function resetGrip() {
-    missingAt = freezeAt = stableRoll = null;
-    anchor.reset();
+    missingAt = stableRoll = null;
+    pointer.reset();
     stableHeight = 42;
     ui.cancel();
     grip.reset();
     assist.reset();
-    hover = held = smoothed = peerPos = peerRaw = null;
+    smoothed = peerPos = peerRaw = null;
     primary = secondary = "";
     samples = [];
     paused = true;
@@ -184,7 +181,6 @@ export function remoteHands(ui: Hooks) {
       return;
     if (last && (t - sourceTime > 300 || now - received > 330)) resetGrip();
     sourceTime = t;
-    const dt = last ? bound((t - last) / 1000, 0.008, 0.15) : 0.033;
     // Measure grip time between the original camera samples, independent of
     // the laptop's scheduling jitter. The watchdog uses the local clock.
     last = t;
@@ -213,7 +209,7 @@ export function remoteHands(ui: Hooks) {
     ) {
       const closest = hands.reduce((best, item) =>
         dist(mapPoint(item.u, quad), smoothed!) <
-          dist(mapPoint(best.u, quad), smoothed!)
+        dist(mapPoint(best.u, quad), smoothed!)
           ? item
           : best,
       );
@@ -272,7 +268,7 @@ export function remoteHands(ui: Hooks) {
         }
         const median = (i: number) =>
           samples.map((x) => x[i]).sort((a, b) => a - b)[
-          Math.floor(samples.length / 2)
+            Math.floor(samples.length / 2)
           ];
         quad.push([median(0), median(1)]);
         samples = [];
@@ -311,14 +307,12 @@ export function remoteHands(ui: Hooks) {
       resetGrip();
       return;
     }
-    const point = steadyPoint(smoothed, raw, dt);
-    smoothed = point;
+    const aim = pointer.update(raw, t, hand.pinch, event);
+    smoothed = aim;
     if (event === "grab") {
       originSpan = hand.span;
       stableHeight = 42;
-      anchor.grab(point, hover);
     }
-    const cursor = anchor.at(point);
     const height = bound(
       (hand.span / Math.max(1, originSpan) - 1) * 210 + 42,
       18,
@@ -346,60 +340,42 @@ export function remoteHands(ui: Hooks) {
       height: stableHeight,
       second: peerPos,
     });
-    if (event === "grab") {
-      freezeAt = null;
-      ui.begin(cursor);
-      held = cursor;
-    } else if (event === "release") {
-      freezeAt = null;
-      ui.end(held ?? point, true);
-      anchor.reset();
-      hover = point;
-      held = null;
+    if (event === "grab") ui.begin(aim);
+    if (event === "release") {
+      ui.end(aim, true);
       if (!active) return;
-    } else if (grip.phase === "ready" && hand.pinch >= camPinchOpen) {
-      hover = point;
-      freezeAt = null;
-    } else if (grip.phase === "ready" && hand.pinch < camPinchOpen) {
-      freezeAt ??= now;
-      if (!hover || dist(point, hover) > 28 || now - freezeAt > 220) {
-        hover = point;
-        freezeAt = now;
-      }
-    } else if (grip.phase === "held" && hand.pinch < camPinchOpen) held = cursor;
-    const aim =
-      grip.phase === "ready" && hand.pinch < camPinchOpen && hover
-        ? hover
-        : grip.phase === "held" && hand.pinch >= camPinchOpen && held
-          ? held
-          : grip.phase === "held"
-            ? cursor
-            : point;
-    ui.aim(aim, true, grip.phase === "held" && hand.pinch < camPinchOpen);
-    if (other)
+    }
+    const onButton = ui.aim(
+      aim,
+      true,
+      grip.phase === "held" && hand.pinch < camPinchOpen,
+    );
+    if (!onButton) {
+      if (other)
+        skeleton(
+          ui.ctx,
+          align(other.pts, other.u),
+          other.u,
+          mapPoint(other.u, quad),
+          w,
+          h,
+          other.span,
+          0.25,
+        );
       skeleton(
         ui.ctx,
-        align(other.pts, other.u),
-        other.u,
-        mapPoint(other.u, quad),
+        aligned,
+        hand.u,
+        aim,
         w,
         h,
-        other.span,
-        0.25,
+        hand.span,
+        grip.phase === "held" ? 0.18 : 0.32,
+        p.compact,
+        true,
       );
-    skeleton(
-      ui.ctx,
-      aligned,
-      hand.u,
-      aim,
-      w,
-      h,
-      hand.span,
-      grip.phase === "held" ? 0.18 : 0.32,
-      p.compact,
-      true,
-    );
-    pinchCue(ui.ctx, aim, grip.phase === "held", hand.pinch);
+      pinchCue(ui.ctx, aim, grip.phase === "held", hand.pinch);
+    }
     $("tracking").textContent =
       grip.phase === "held"
         ? peerPos

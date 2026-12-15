@@ -74,7 +74,7 @@ export function solve(c: Circuit): Result {
 export const pinchClose = 0.42,
   pinchOpen = 0.54;
 export const camPinchClose = 0.4,
-  camPinchOpen = 0.49;
+  camPinchOpen = 0.55;
 export function pinchRatio(pts: number[][], w: number, h: number) {
   const length = (i: number, j: number) =>
     Math.hypot((pts[i][0] - pts[j][0]) * w, (pts[i][1] - pts[j][1]) * h);
@@ -143,7 +143,7 @@ export class Grip {
 export class CameraGrip extends Grip {
   private closest = Infinity;
   constructor(gap = 280) {
-    super(gap, camPinchClose, 38);
+    super(gap, camPinchClose, 34);
     this.openLimit = camPinchOpen;
   }
   learnAgain() {
@@ -158,8 +158,8 @@ export class CameraGrip extends Grip {
       if (this.phase === "held") this.closest = Math.min(this.closest, ratio);
       if (event === "release" && Number.isFinite(this.closest))
         this.pinchLimit = Math.min(
-          0.4,
-          Math.max(0.35, this.closest + 0.055),
+          camPinchClose,
+          Math.max(0.38, this.closest + 0.085),
         );
     }
     return event;

@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         assert (
             page.locator("#bleGuide a")
             .get_attribute("href")
-            .endswith("/RealityEngine-0.4.0.apk")
+            .endswith("/RealityEngine-0.5.1.apk")
         )
         page.screenshot(path="evidence/ble-pair.png")
         project.press("findPhone")

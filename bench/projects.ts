@@ -1,4 +1,4 @@
-import { SocketLock } from "./precision.ts";
+import { SocketLock, ToolbarLock, type ToolbarButton } from "./precision.ts";
 import { seated } from "./seated.ts";
 import { $, holes, dist, type P } from "./scene.ts";
 import { kit, where, hue, boardSpace, boardScale, type Lift } from "./kit.ts";
@@ -33,7 +33,7 @@ export function projects(
   const studio = mount(),
     name = $("projectName") as HTMLInputElement;
   let remote = false,
-    onHome = () => { },
+    onHome = () => {},
     onInput = () => false;
   let remoteMotion = { roll: 0, tilt: 0, height: 42, second: null as P | null };
   let draw: ReturnType<typeof kit>,
@@ -68,9 +68,10 @@ export function projects(
     const copy = coachUi[coachLang];
     const step = running ? phase(d.steps, performance.now() - start) : 0;
     const high = d.steps[step]?.high || [];
-    const data = isLab() && seat
-      ? coachBench(seat.circuit(), coachLang)
-      : coachProject(d, high, coachLang, running);
+    const data =
+      isLab() && seat
+        ? coachBench(seat.circuit(), coachLang)
+        : coachProject(d, high, coachLang, running);
     const traceHtml = data.trace.length
       ? `<ul>${data.trace.map((row) => `<li>${row}</li>`).join("")}</ul>`
       : "";
@@ -85,11 +86,11 @@ export function projects(
         <div><strong>${copy.title}</strong><small>${copy.offlineTag}</small></div>
         <div class="coachLangs">
           ${(["en", "hi", "kn"] as const)
-        .map(
-          (l) =>
-            `<button type="button" data-lang="${l}" aria-pressed="${coachLang === l}">${l === "en" ? "EN" : l === "hi" ? "हिन्दी" : "ಕನ್ನಡ"}</button>`,
-        )
-        .join("")}
+            .map(
+              (l) =>
+                `<button type="button" data-lang="${l}" aria-pressed="${coachLang === l}">${l === "en" ? "EN" : l === "hi" ? "हिन्दी" : "ಕನ್ನಡ"}</button>`,
+            )
+            .join("")}
           <button type="button" id="coachClose" aria-label="Close coach">✕</button>
         </div>
       </div>
@@ -125,7 +126,10 @@ export function projects(
       haptic("click");
       const ch = nextChallenge();
       openBench(true);
-      seat!.loadCircuit(ch.c, ch.title + " — Inspect or rewire to restore 9.09 mA.");
+      seat!.loadCircuit(
+        ch.c,
+        ch.title + " — Inspect or rewire to restore 9.09 mA.",
+      );
       coachTier = 1;
       renderCoach();
     };
@@ -315,11 +319,11 @@ export function projects(
     if (running)
       tell(
         result.warning ||
-        (lit.length
-          ? "LEDs on · " + lit.join(", ") + "  /  " + d.steps[step].ms + " ms"
-          : high.length
-            ? "No LED current. Check the pins, return wires and LED polarity."
-            : "Low step · " + d.steps[step].ms + " ms"),
+          (lit.length
+            ? "LEDs on · " + lit.join(", ") + "  /  " + d.steps[step].ms + " ms"
+            : high.length
+              ? "No LED current. Check the pins, return wires and LED polarity."
+              : "Low step · " + d.steps[step].ms + " ms"),
       );
   }
   setInterval(() => {
@@ -356,43 +360,43 @@ export function projects(
     draft = steps;
     sheet(
       "<h2>Controller program</h2><p>Choose which pins output 5 V in each step. Others stay at 0 V. The steps repeat in order. Set each delay between 100 and 9000 ms.</p>" +
-      draft
-        .map(
-          (s, i) =>
-            '<div class="step"><strong>Step ' +
-            (i + 1) +
-            "</strong>" +
-            ["D2", "D3", "D4"]
-              .map(
-                (p) =>
-                  '<button class="' +
-                  (s.high.includes(p) ? "selected" : "") +
-                  '" id="pin' +
-                  i +
-                  "-" +
-                  p +
-                  '">' +
-                  p +
-                  "</button>",
-              )
-              .join("") +
-            '<button id="less' +
-            i +
-            '">−</button><input type="number" aria-label="Step ' +
-            (i + 1) +
-            ' duration" id="ms' +
-            i +
-            '" value="' +
-            s.ms +
-            '"><button id="more' +
-            i +
-            '">+</button> ms</div>',
-        )
-        .join("") +
-      '<div class="row">' +
-      (draft.length < 4 ? '<button id="addStep">+ Step</button>' : "") +
-      (draft.length > 1 ? '<button id="removeStep">− Step</button>' : "") +
-      '<span class="space"></span><button id="dismiss">Cancel</button><button id="closeProgram">Apply program</button></div>',
+        draft
+          .map(
+            (s, i) =>
+              '<div class="step"><strong>Step ' +
+              (i + 1) +
+              "</strong>" +
+              ["D2", "D3", "D4"]
+                .map(
+                  (p) =>
+                    '<button class="' +
+                    (s.high.includes(p) ? "selected" : "") +
+                    '" id="pin' +
+                    i +
+                    "-" +
+                    p +
+                    '">' +
+                    p +
+                    "</button>",
+                )
+                .join("") +
+              '<button id="less' +
+              i +
+              '">−</button><input type="number" aria-label="Step ' +
+              (i + 1) +
+              ' duration" id="ms' +
+              i +
+              '" value="' +
+              s.ms +
+              '"><button id="more' +
+              i +
+              '">+</button> ms</div>',
+          )
+          .join("") +
+        '<div class="row">' +
+        (draft.length < 4 ? '<button id="addStep">+ Step</button>' : "") +
+        (draft.length > 1 ? '<button id="removeStep">− Step</button>' : "") +
+        '<span class="space"></span><button id="dismiss">Cancel</button><button id="closeProgram">Apply program</button></div>',
     );
   }
   function action(k: string) {
@@ -549,10 +553,10 @@ export function projects(
       : "Resistance";
     tell(
       (p.ohms ? p.ohms + " Ω" : p.kind + " LED") +
-      " · " +
-      p.leads.join(" → ") +
-      (p.ohms ? "" : " · + to −") +
-      "    /    Drag back to the parts box to remove.",
+        " · " +
+        p.leads.join(" → ") +
+        (p.ohms ? "" : " · + to −") +
+        "    /    Drag back to the parts box to remove.",
     );
   }
   for (const el of studio.querySelectorAll<HTMLButtonElement>(
@@ -564,6 +568,7 @@ export function projects(
 
   type Drag = {
     type: string;
+    toolbar?: boolean;
     at: P;
     offset?: P;
     i?: number;
@@ -581,6 +586,28 @@ export function projects(
     focus = "",
     roll = 0,
     preview: Design | null = null;
+  const toolbar = new ToolbarLock();
+  const buttons = Array.from(
+    studio.querySelectorAll<HTMLButtonElement>("nav button"),
+  );
+  function header(p: P, press = false) {
+    const targets: ToolbarButton[] = [];
+    if (p[1] <= 70 && !drag?.toolbar) {
+      const rect = studio.getBoundingClientRect();
+      for (const el of buttons) {
+        const r = el.getBoundingClientRect();
+        if (r.width && !el.disabled)
+          targets.push({
+            id: el.id,
+            left: ((r.left - rect.left) * 960) / rect.width,
+            right: ((r.right - rect.left) * 960) / rect.width,
+          });
+      }
+    }
+    return press
+      ? toolbar.capture(p, targets, performance.now())
+      : toolbar.aim(p, targets, performance.now());
+  }
   function button(p: P) {
     if (isLab() && p[1] > 61) return "";
     const rect = studio.getBoundingClientRect();
@@ -611,6 +638,13 @@ export function projects(
     return best;
   }
   function begin(p: P) {
+    if ((remote || hands) && $("sheet").hidden && p[1] <= 70) {
+      const target = header(p, true);
+      if (target) {
+        drag = { type: target, at: p, toolbar: true };
+        return;
+      }
+    }
     const k = button(p);
     if (k === "pairPhone") return;
     if (k && !k.startsWith("part-")) {
@@ -675,9 +709,10 @@ export function projects(
     p[1] + (drag?.offset?.[1] || 0),
   ];
   function cancel() {
+    toolbar.reset();
     socketLock.reset();
     if (isLab()) seat?.cancel();
-    if (focus) $(focus).classList.remove("over");
+    if (focus) $(focus).classList.remove("over", "gripped");
     const restore = !!preview;
     preview = null;
     drag = null;
@@ -697,11 +732,18 @@ export function projects(
   function aim(p: P, hand: boolean, hold = false) {
     if (!active()) return;
     ctx.clearRect(0, 0, 960, 540);
-    const k = button(p);
+    const nav =
+      hand && $("sheet").hidden && (!drag || drag.toolbar) ? header(p) : "";
+    const k = drag?.toolbar ? nav : nav || button(p);
     if (focus !== k) {
-      if (focus) $(focus).classList.remove("over");
+      if (focus) $(focus).classList.remove("over", "gripped");
       focus = k;
       if (k) $(k).classList.add("over");
+    }
+    // Replace the jittering hand with feedback on the actual control.
+    if (nav) {
+      $(nav).classList.toggle("gripped", !!drag?.toolbar);
+      return true;
     }
     if (hand) ring(p, drag ? 8 : 13, drag ? "#ff9a57" : "#14c99a");
     if (isLab()) {
@@ -753,8 +795,8 @@ export function projects(
       draw(b, [], [], lift);
       tell(
         "Lifted · " +
-        Math.round(b.angle) +
-        "°   /   Move to the bench and release. Twist your wrist to rotate.",
+          Math.round(b.angle) +
+          "°   /   Move to the bench and release. Twist your wrist to rotate.",
       );
       return;
     }
@@ -774,11 +816,11 @@ export function projects(
       return;
     const h = hand
       ? socketLock.choose(
-        tip,
-        socket(tip),
-        (h) => where(d, h),
-        performance.now(),
-      )
+          tip,
+          socket(tip),
+          (h) => where(d, h),
+          performance.now(),
+        )
       : socket(tip);
     if (h !== mark) {
       mark = h;
@@ -829,6 +871,16 @@ export function projects(
     }
   }
   function end(p: P, hand: boolean) {
+    if (drag?.toolbar) {
+      const id = toolbar.release(p, performance.now());
+      const pressed = drag.type;
+      cancel();
+      if (id === pressed && $(id).getBoundingClientRect().width) {
+        if (id === "pairPhone") $(id).click();
+        else action(id);
+      }
+      return;
+    }
     if (isLab() && !drag) {
       pointer = null;
       ctx.clearRect(0, 0, 960, 540);
@@ -932,10 +984,10 @@ export function projects(
         if (wire)
           tell(
             "Connected " +
-            clean(from!) +
-            " to " +
-            clean(h) +
-            ". Grab the board end to rewire.",
+              clean(from!) +
+              " to " +
+              clean(h) +
+              ". Grab the board end to rewire.",
           );
       }
       record();

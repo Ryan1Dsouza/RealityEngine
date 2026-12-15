@@ -208,9 +208,13 @@ def run_android_bridge_checks(browser, base):
           lostSinceLast: false, inferenceMs: 9.4, delegate: 'GPU', hand: { side: 'Right', points }
         })});
       }
-      for (let i=0;i<16;i++) send(px,py,false);
-      for (let i=0;i<6;i++) send(px,py,true);
-      for (let i=0;i<16;i++) send(px,py,false);
+      // Approach near the left edge, drift past it while closing, then
+      // release over the neighboring button. Only power should change.
+      const edge = px - 43;
+      for(let i=0;i<22;i++) send(edge+9*Math.sin(i),py+10*Math.cos(i),false);
+      for(let i=0;i<12;i++) send(edge-29+4*Math.sin(i),py+26,true);
+      if(!document.querySelector('#runProject.gripped'))throw Error('Lost power button');
+      for(let i=0;i<16;i++) send(edge-29,py+26,false);
     }""")
     expect(page.locator("#studio")).to_have_attribute("data-lab-result", "lit")
     expect(page.locator("#studio")).to_have_attribute("data-lab-current", "9.09")
@@ -251,10 +255,43 @@ def run_android_bridge_checks(browser, base):
       stay(0,0,false); stay(0,0,true); stay(0,0,false);
       stay(960,540,false); stay(960,540,true); stay(960,540,false);
       stay(226,294,false);
+      window.pinButton=id=>{
+        const el=document.getElementById(id);
+        const button=el.getBoundingClientRect();
+        const stage=document.getElementById("studio").getBoundingClientRect();
+        const x=(button.left-stage.left)*960/stage.width+12;
+        stay(480,240,false);
+        for(let i=0;i<20;i++)send(x+9*Math.sin(i),30+11*Math.cos(i),false);
+        stay(x,30,true,6);
+        // Slide across the left boundary while pinching.
+        stay(x-26,56,true,10);
+        if(!el.classList.contains("gripped"))throw Error("Missed "+id);
+        stay(x-26,56,false);
+      }
     }""")
     expect(back_page.locator("#studioCamFlip")).to_be_visible()
     expect(back_page.locator("#studioCamFlip")).to_have_text("Front cam")
     expect(back_page.locator("#signal")).to_have_text("Hand ready")
+    def press(button):
+        back_page.evaluate("id=>window.pinButton(id)", button)
+
+    bench=back_page.locator("#studio")
+    press("inspectLab")
+    expect(back_page.locator("#inspectLab")).to_have_attribute("aria-pressed","true")
+    press("inspectLab")
+    press("rotateBoard")
+    expect(bench).to_have_attribute("data-lab-angle","180")
+    press("undoProject")
+    expect(bench).to_have_attribute("data-lab-angle","0")
+    press("flipLab")
+    expect(bench).to_have_attribute("data-lab-led","E5,E4")
+    press("resetLab")
+    expect(bench).to_have_attribute("data-lab-led","E4,E5")
+    press("runProject")
+    expect(bench).to_have_attribute("data-lab-result","open")
+    press("handMode")
+    expect(back_page.locator("#handMode")).to_have_text("Use hands")
+    print("PASS Android toolbar pinch with jitter and edge drift on all seven controls")
     back_page.close()
     assert not errors, errors
     page.close()

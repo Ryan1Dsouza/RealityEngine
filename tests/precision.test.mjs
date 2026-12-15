@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SocketLock, steadyPoint } from "../bench/precision.ts";
+import {
+  HandCursor,
+  PinchPointer,
+  ToolbarLock,
+  SocketLock,
+  steadyPoint,
+} from "../bench/precision.ts";
 
 const point = (h) => [300, h === "A2" ? 185 : 212];
 test("a short wobble toward an adjacent row doesn't move the plug", () => {
@@ -77,4 +83,67 @@ test("Android compact hand notifications tolerate timestamp wrap and missing han
   const last = read(data);
   assert.equal(last.tMs - first.tMs, 30);
   assert.deepEqual(last.hands, []);
+});
+
+test("hand cursor rejects isolated jumps and jitter without losing slow motion or sweeps", () => {
+  for (const fps of [12, 15, 24, 30, 60]) {
+    const c = new HandCursor();
+    let t = 0,
+      sum = 0,
+      peak = 0;
+    const tick = (raw) => c.update(raw, (t += 1000 / fps));
+    for (let i = 0; i < 260; i++) {
+      const p = tick([
+        480 +
+          12 * Math.sin(i * 1.37) +
+          3 * Math.cos(i * 0.33) +
+          (i % 50 === 35 ? 48 : 0),
+        270 + 14 * Math.sin(i * 0.92) + 0.3 * Math.cos(i * 1.4),
+      ]);
+      if (i < 20) continue;
+      const r = Math.hypot(p[0] - 480, p[1] - 270);
+      sum += r * r;
+      peak = Math.max(peak, r);
+    }
+    assert.ok(Math.sqrt(sum / 240) < 4 && peak < 11);
+    let p;
+    for (let i = 0; i < Math.ceil(0.12 * fps); i++) p = tick([820, 42]);
+    assert.ok(Math.hypot(p[0] - 820, p[1] - 42) < 5);
+    for (let i = 0; i <= 10; i++) p = tick([820 - i * 2.5, 42]);
+    assert.ok(Math.abs(p[0] - 795) < 7);
+    c.reset();
+    assert.deepEqual(tick([70, 120]), [70, 120]);
+  }
+});
+test("closing the thumb keeps the open target and withdrawal cannot move a release", () => {
+  const pointer = new PinchPointer();
+  const aim = [842, 28];
+  for (const t of [0, 33, 66, 99]) pointer.update(aim, t, 0.88, null);
+  assert.deepEqual(pointer.update([859, 45], 132, 0.65, null), aim);
+  assert.deepEqual(pointer.update([875, 54], 165, 0.34, null), aim);
+  assert.deepEqual(pointer.update([878, 56], 204, 0.32, "grab"), aim);
+  const held = pointer.update([876, 54], 244, 0.48, null);
+  assert.deepEqual(pointer.update([835, 22], 278, 0.66, null), held);
+  assert.deepEqual(pointer.update([779, 70], 320, 0.8, "release"), held);
+});
+test("toolbar extends to screen edges, holds through tremor and never transfers presses", () => {
+  const lock = new ToolbarLock(),
+    buttons = [
+      { id: "rotate", left: 730, right: 824 },
+      { id: "power", left: 830, right: 950 },
+    ];
+  assert.equal(lock.aim([841, 30], buttons, 0), "power");
+  assert.equal(lock.aim([821, 33], buttons, 33), "power");
+  assert.equal(lock.capture([820, 31], buttons, 66), "power");
+  assert.equal(lock.aim([815, 72], [], 125), "power");
+  assert.equal(lock.release([811, 65], 165), "power");
+  assert.equal(lock.capture([959, 0], buttons, 220), "power");
+  lock.aim([766, 33], [], 255);
+  assert.equal(lock.release([764, 33], 385), "");
+  assert.equal(lock.capture([780, 18], buttons, 550), "rotate");
+  assert.equal(lock.aim([790, 250], [], 560), "");
+  assert.equal(lock.release([780, 18], 610), "");
+  lock.capture([780, 18], buttons, 650);
+  lock.reset();
+  assert.equal(lock.release([780, 18], 720), "");
 });
